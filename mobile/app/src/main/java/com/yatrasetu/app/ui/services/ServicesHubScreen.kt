@@ -3,6 +3,7 @@ package com.yatrasetu.app.ui.services
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,23 +30,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.ServiceType
-import com.yatrasetu.app.ui.theme.AmberTint
+import com.yatrasetu.app.ui.theme.AzureTeal
+import com.yatrasetu.app.ui.theme.AzureTint
 import com.yatrasetu.app.ui.theme.BrassTint
 import com.yatrasetu.app.ui.theme.BurnishedBrassGold
 import com.yatrasetu.app.ui.theme.CharcoalInk
+import com.yatrasetu.app.ui.theme.CoralSaffron
+import com.yatrasetu.app.ui.theme.CoralTint
 import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
-import com.yatrasetu.app.ui.theme.MarigoldAmber
-import com.yatrasetu.app.ui.theme.PureAlabaster
+import com.yatrasetu.app.ui.theme.PureWhite
+import com.yatrasetu.app.ui.theme.RoyalViolet
 import com.yatrasetu.app.ui.theme.SacredForestJade
 import com.yatrasetu.app.ui.theme.TerracottaTint
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
+import com.yatrasetu.app.ui.theme.VioletTint
 import com.yatrasetu.app.ui.theme.WarmSlate
 
 private data class ServiceHubItem(
@@ -72,64 +76,76 @@ fun ServicesHubScreen(
             tintBg = TerracottaTint
         ),
         ServiceHubItem(
-            type = ServiceType.TRAIN,
-            subtitle = "Express & Vande Bharat · SL, 3A & 2A",
-            availability = "${uiState.trains.size} routes",
-            icon = Icons.Rounded.Train,
-            tint = SacredForestJade,
-            tintBg = JadeTint
-        ),
-        ServiceHubItem(
             type = ServiceType.STAY,
             subtitle = "Trust Dharamshalas & Quiet Pilgrim Hotels",
             availability = "${uiState.stays.size} verified stays",
             icon = Icons.Rounded.Bed,
-            tint = BurnishedBrassGold,
-            tintBg = BrassTint
+            tint = SacredForestJade,
+            tintBg = JadeTint
+        ),
+        ServiceHubItem(
+            type = ServiceType.TRAIN,
+            subtitle = "Express & Vande Bharat · SL, 3A & 2A",
+            availability = "${uiState.trains.size} routes",
+            icon = Icons.Rounded.Train,
+            tint = AzureTeal,
+            tintBg = AzureTint
         ),
         ServiceHubItem(
             type = ServiceType.CAB,
             subtitle = "Inter-Temple Hatchback, Sedan & Innova",
             availability = "From ₹${uiState.cabPricing.hatchbackPerKm}/km",
             icon = Icons.Rounded.LocalTaxi,
-            tint = MarigoldAmber,
-            tintBg = AmberTint
+            tint = CoralSaffron,
+            tintBg = CoralTint
         ),
         ServiceHubItem(
             type = ServiceType.BUS,
             subtitle = "APSRTC Garuda, TSRTC & UPSRTC Coaches",
             availability = "${uiState.buses.size} departures",
             icon = Icons.Rounded.DirectionsBus,
-            tint = DeepTempleTerracotta,
-            tintBg = TerracottaTint
+            tint = RoyalViolet,
+            tintBg = VioletTint
         ),
         ServiceHubItem(
             type = ServiceType.FLIGHT,
             subtitle = "Direct Pilgrim Air Connectors (TIR, VNS, AYJ)",
             availability = "${uiState.flights.size} flights",
             icon = Icons.Rounded.Flight,
-            tint = SacredForestJade,
-            tintBg = JadeTint
+            tint = BurnishedBrassGold,
+            tintBg = BrassTint
         )
     )
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmSandstoneIvory)
+            .background(PureWhite)
             .statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = TerracottaTint
+                ) {
+                    Text(
+                        text = "DIRECT BOOKINGS · PHONEPE / GPAY / UPI",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = DeepTempleTerracotta,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
                 Text(
                     text = "Pilgrimage Services",
                     style = MaterialTheme.typography.displayMedium,
                     color = CharcoalInk
                 )
                 Text(
-                    text = "Book any individual pass or travel leg directly, with instant Firestore QR confirmation.",
+                    text = "Book any individual pass or travel leg directly, with instant QR pass & UPI app redirect.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = WarmSlate
                 )
@@ -139,58 +155,81 @@ fun ServicesHubScreen(
         items(items, key = { it.type.code }) { item ->
             Surface(
                 onClick = { onSelectService(item.type) },
-                shape = RoundedCornerShape(22.dp),
-                color = PureAlabaster,
-                border = BorderStroke(1.dp, HairlineWarmStone),
-                shadowElevation = 2.dp,
+                shape = RoundedCornerShape(24.dp),
+                color = PureWhite,
+                border = BorderStroke(1.dp, item.tint.copy(alpha = 0.2f)),
+                shadowElevation = 3.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(item.tintBg.copy(alpha = 0.45f), PureWhite)
+                            )
+                        )
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = item.tintBg,
-                        modifier = Modifier.size(52.dp)
+                    Row(
+                        modifier = Modifier.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.type.label,
-                            tint = item.tint,
-                            modifier = Modifier.padding(13.dp)
-                        )
-                    }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = item.tintBg,
+                            border = BorderStroke(1.dp, item.tint.copy(alpha = 0.2f)),
+                            modifier = Modifier.size(54.dp)
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.type.label,
+                                tint = item.tint,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
 
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = item.type.label,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = CharcoalInk
-                        )
-                        Text(
-                            text = item.subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = WarmSlate
-                        )
-                        Text(
-                            text = item.availability,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = item.tint,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = item.type.label,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = CharcoalInk
+                            )
+                            Text(
+                                text = item.subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = WarmSlate
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = item.tintBg
+                            ) {
+                                Text(
+                                    text = item.availability,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = item.tint,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
 
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        tint = WarmSlate,
-                        modifier = Modifier.size(20.dp)
-                    )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = item.tintBg,
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = item.tint,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

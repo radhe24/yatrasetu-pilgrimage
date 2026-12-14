@@ -35,11 +35,15 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TempleHindu
 import androidx.compose.material.icons.rounded.Train
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -54,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yatrasetu.app.domain.model.AppLanguage
 import com.yatrasetu.app.domain.model.CircuitPreset
 import com.yatrasetu.app.domain.model.LiveCrowd
@@ -62,20 +67,25 @@ import com.yatrasetu.app.domain.model.Temple
 import com.yatrasetu.app.ui.components.BentoServiceTile
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
-import com.yatrasetu.app.ui.theme.AmberTint
+import com.yatrasetu.app.ui.theme.AzureTeal
+import com.yatrasetu.app.ui.theme.AzureTint
 import com.yatrasetu.app.ui.theme.BrassTint
 import com.yatrasetu.app.ui.theme.BurnishedBrassGold
 import com.yatrasetu.app.ui.theme.CharcoalInk
+import com.yatrasetu.app.ui.theme.CoralSaffron
+import com.yatrasetu.app.ui.theme.CoralTint
 import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
 import com.yatrasetu.app.ui.theme.DeepTerracottaDark
 import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.MarigoldAmber
-import com.yatrasetu.app.ui.theme.PureAlabaster
+import com.yatrasetu.app.ui.theme.PureWhite
+import com.yatrasetu.app.ui.theme.RoyalViolet
 import com.yatrasetu.app.ui.theme.SacredForestJade
 import com.yatrasetu.app.ui.theme.TerracottaTint
+import com.yatrasetu.app.ui.theme.VermilionCrimson
+import com.yatrasetu.app.ui.theme.VioletTint
 import com.yatrasetu.app.ui.theme.WarmLimestone
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
 import com.yatrasetu.app.ui.theme.WarmSlate
 
 @Composable
@@ -84,6 +94,7 @@ fun ExploreScreen(
     userName: String,
     language: AppLanguage,
     onSearchQueryChange: (String) -> Unit,
+    onSelectFilter: (ExploreFilter) -> Unit,
     onInitializeCatalog: () -> Unit,
     onOpenProfile: () -> Unit,
     onOpenAiPlanner: (List<String>) -> Unit,
@@ -93,17 +104,17 @@ fun ExploreScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmSandstoneIvory)
+            .background(PureWhite)
             .statusBarsPadding(),
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
-            top = 16.dp,
+            top = 14.dp,
             bottom = 112.dp
         ),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // 1. Greeting Header + Profile Avatar Pill
+        // 1. Editorial Pure-White Top Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -112,8 +123,22 @@ fun ExploreScreen(
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = TerracottaTint,
+                        border = BorderStroke(1.dp, DeepTempleTerracotta.copy(alpha = 0.2f))
+                    ) {
+                        Text(
+                            text = "YATRASETU · SMART PILGRIMAGE",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = DeepTempleTerracotta,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
                     Text(
                         text = "${language.greeting}, ${userName.substringBefore(" ").ifBlank { "Pilgrim" }}",
                         style = MaterialTheme.typography.headlineLarge,
@@ -122,7 +147,7 @@ fun ExploreScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Calm journeys across India's sacred shrines",
+                        text = "Plan custom routes, watch live crowd flow & book passes",
                         style = MaterialTheme.typography.bodyMedium,
                         color = WarmSlate
                     )
@@ -131,28 +156,32 @@ fun ExploreScreen(
                 Surface(
                     onClick = onOpenProfile,
                     shape = RoundedCornerShape(50),
-                    color = PureAlabaster,
-                    border = BorderStroke(1.dp, HairlineWarmStone),
-                    shadowElevation = 2.dp,
+                    color = PureWhite,
+                    border = BorderStroke(1.dp, DeepTempleTerracotta.copy(alpha = 0.22f)),
+                    shadowElevation = 3.dp,
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
-                                .background(TerracottaTint),
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(DeepTempleTerracotta, RoyalViolet)
+                                    )
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Person,
                                 contentDescription = "Profile",
-                                tint = DeepTempleTerracotta,
-                                modifier = Modifier.size(18.dp)
+                                tint = PureWhite,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                         Text(
@@ -165,51 +194,94 @@ fun ExploreScreen(
             }
         }
 
-        // 2. Unified Search Bar
+        // 2. Search Bar + Practical Quick-Filters
         item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = PureAlabaster,
-                shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    placeholder = {
-                        Text(
-                            text = "Search temples, cities, or rail hubs (e.g. Tirupati, BSB)",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = null,
-                            tint = DeepTempleTerracotta
-                        )
-                    },
-                    trailingIcon = {
-                        if (uiState.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearchQueryChange("") }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Clear search",
-                                    tint = WarmSlate
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
                     shape = RoundedCornerShape(18.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = PureAlabaster,
-                        unfocusedContainerColor = PureAlabaster,
-                        focusedBorderColor = DeepTempleTerracotta,
-                        unfocusedBorderColor = HairlineWarmStone
-                    ),
+                    color = PureWhite,
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth()
-                )
+                ) {
+                    OutlinedTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        placeholder = {
+                            Text(
+                                text = "Search temple, city, or station code (TPTY, BSB)...",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = DeepTempleTerracotta
+                            )
+                        },
+                        trailingIcon = {
+                            if (uiState.searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { onSearchQueryChange("") }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Clear search",
+                                        tint = WarmSlate
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = PureWhite,
+                            unfocusedContainerColor = PureWhite,
+                            focusedBorderColor = DeepTempleTerracotta,
+                            unfocusedBorderColor = HairlineWarmStone
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = null,
+                            tint = WarmSlate,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    items(ExploreFilter.entries) { filter ->
+                        val selected = filter == uiState.selectedFilter
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectFilter(filter) },
+                            label = {
+                                Text(
+                                    text = filter.label,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = WarmLimestone,
+                                labelColor = CharcoalInk,
+                                selectedContainerColor = TerracottaTint,
+                                selectedLabelColor = DeepTempleTerracotta
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = Color.Transparent,
+                                selectedBorderColor = DeepTempleTerracotta.copy(alpha = 0.5f)
+                            ),
+                            modifier = Modifier.heightIn(min = 40.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -234,7 +306,7 @@ fun ExploreScreen(
                             Icon(
                                 imageVector = Icons.Rounded.CloudUpload,
                                 contentDescription = null,
-                                tint = DeepTempleTerracotta
+                                tint = CoralSaffron
                             )
                             Text(
                                 text = "Firestore Catalog Not Seeded Yet",
@@ -253,7 +325,7 @@ fun ExploreScreen(
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = DeepTempleTerracotta,
-                                contentColor = PureAlabaster
+                                contentColor = PureWhite
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -261,7 +333,7 @@ fun ExploreScreen(
                         ) {
                             if (uiState.isSeeding) {
                                 CircularProgressIndicator(
-                                    color = PureAlabaster,
+                                    color = PureWhite,
                                     strokeWidth = 2.dp,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -295,23 +367,22 @@ fun ExploreScreen(
             }
         }
 
-        // 4. AI Yatra Hero Banner (Royal Indigo Gradient + Subtle Temple Backdrop)
+        // 4. Interactive Draggable Yatra Studio Hero Card
         item {
             val heroPhoto = uiState.temples.firstOrNull { it.id == "tirupati" }?.imageUrl
                 ?: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Tirumala_Venkateswara_temple_entrance_09062015.JPG/960px-Tirumala_Venkateswara_temple_entrance_09062015.JPG"
             Surface(
                 onClick = { onOpenAiPlanner(emptyList()) },
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = DeepTerracottaDark,
-                shadowElevation = 6.dp,
+                shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     TemplePhotoBanner(
                         imageUrl = heroPhoto,
-                        contentDescription = "Sacred Temple Yatra Hero",
-                        modifier = Modifier
-                            .matchParentSize()
+                        contentDescription = "Interactive Yatra Studio",
+                        modifier = Modifier.matchParentSize()
                     )
                     Box(
                         modifier = Modifier
@@ -320,8 +391,8 @@ fun ExploreScreen(
                                 Brush.linearGradient(
                                     colors = listOf(
                                         DeepTerracottaDark.copy(alpha = 0.94f),
-                                        DeepTempleTerracotta.copy(alpha = 0.86f),
-                                        DeepTerracottaDark.copy(alpha = 0.78f)
+                                        DeepTempleTerracotta.copy(alpha = 0.88f),
+                                        RoyalViolet.copy(alpha = 0.82f)
                                     )
                                 )
                             )
@@ -330,47 +401,53 @@ fun ExploreScreen(
                         modifier = Modifier.padding(22.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = BurnishedBrassGold.copy(alpha = 0.22f),
-                            border = BorderStroke(1.dp, BurnishedBrassGold.copy(alpha = 0.6f))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = BurnishedBrassGold.copy(alpha = 0.24f),
+                                border = BorderStroke(1.dp, BurnishedBrassGold.copy(alpha = 0.65f))
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = BurnishedBrassGold,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "AWS CLOUD YATRA OPTIMIZER",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = BurnishedBrassGold
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = BurnishedBrassGold,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "DRAGGABLE YATRA STUDIO",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = BurnishedBrassGold,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
 
                         Text(
-                            text = "Plan a Complete 2–3 Temple Yatra",
+                            text = "Craft & Customize Your 2–3 Temple Yatra",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = PureAlabaster
+                            color = PureWhite
                         )
                         Text(
-                            text = "Route optimization, quietest darshan dates, trains/cabs, and trust dharamshalas tuned to your budget.",
+                            text = "Drag stops to reorder, overwrite trains/stays/costs live, and optimize dates with AWS Cloud.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = PureAlabaster.copy(alpha = 0.86f)
+                            color = PureWhite.copy(alpha = 0.88f)
                         )
 
                         Spacer(modifier = Modifier.height(2.dp))
 
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = PureAlabaster.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, PureAlabaster.copy(alpha = 0.25f))
+                            color = PureWhite,
+                            shadowElevation = 2.dp
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -378,14 +455,15 @@ fun ExploreScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Start AI Yatra Wizard",
+                                    text = "Open Yatra Studio",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = BurnishedBrassGold
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeepTempleTerracotta
                                 )
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                     contentDescription = null,
-                                    tint = BurnishedBrassGold,
+                                    tint = DeepTempleTerracotta,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -395,43 +473,75 @@ fun ExploreScreen(
             }
         }
 
-        // 5. 3x2 Standalone Services Bento Dock
+        // 5. Signature Asymmetric Bento Services Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Standalone Bookings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CharcoalInk
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Quick Bookings",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = CharcoalInk
+                    )
+                    Text(
+                        text = "Instant QR + UPI",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = DeepTempleTerracotta,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                // Featured 2-column row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     BentoServiceTile(
                         title = "Darshan",
-                        subtitle = "Priority Slots",
+                        subtitle = "Priority & Free QR",
                         icon = Icons.Rounded.TempleHindu,
                         tint = DeepTempleTerracotta,
                         tintBg = TerracottaTint,
+                        featured = true,
                         onClick = { onOpenService(ServiceType.DARSHAN) },
                         modifier = Modifier.weight(1f)
                     )
                     BentoServiceTile(
+                        title = "Stays",
+                        subtitle = "Trust Dharamshalas",
+                        icon = Icons.Rounded.Bed,
+                        tint = SacredForestJade,
+                        tintBg = JadeTint,
+                        featured = true,
+                        onClick = { onOpenService(ServiceType.STAY) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Compact 4-item transit grid (2x2)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BentoServiceTile(
                         title = "Trains",
                         subtitle = "SL · 3A · 2A",
                         icon = Icons.Rounded.Train,
-                        tint = SacredForestJade,
-                        tintBg = JadeTint,
+                        tint = AzureTeal,
+                        tintBg = AzureTint,
                         onClick = { onOpenService(ServiceType.TRAIN) },
                         modifier = Modifier.weight(1f)
                     )
                     BentoServiceTile(
-                        title = "Stays",
-                        subtitle = "Dharamshalas",
-                        icon = Icons.Rounded.Bed,
-                        tint = BurnishedBrassGold,
-                        tintBg = BrassTint,
-                        onClick = { onOpenService(ServiceType.STAY) },
+                        title = "Cabs",
+                        subtitle = "Inter-Temple",
+                        icon = Icons.Rounded.LocalTaxi,
+                        tint = CoralSaffron,
+                        tintBg = CoralTint,
+                        onClick = { onOpenService(ServiceType.CAB) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -440,20 +550,11 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     BentoServiceTile(
-                        title = "Cabs",
-                        subtitle = "Inter-Temple",
-                        icon = Icons.Rounded.LocalTaxi,
-                        tint = MarigoldAmber,
-                        tintBg = AmberTint,
-                        onClick = { onOpenService(ServiceType.CAB) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BentoServiceTile(
                         title = "Buses",
                         subtitle = "RTC & Volvo",
                         icon = Icons.Rounded.DirectionsBus,
-                        tint = DeepTempleTerracotta,
-                        tintBg = TerracottaTint,
+                        tint = RoyalViolet,
+                        tintBg = VioletTint,
                         onClick = { onOpenService(ServiceType.BUS) },
                         modifier = Modifier.weight(1f)
                     )
@@ -461,8 +562,8 @@ fun ExploreScreen(
                         title = "Flights",
                         subtitle = "Direct Air",
                         icon = Icons.Rounded.Flight,
-                        tint = SacredForestJade,
-                        tintBg = JadeTint,
+                        tint = BurnishedBrassGold,
+                        tintBg = BrassTint,
                         onClick = { onOpenService(ServiceType.FLIGHT) },
                         modifier = Modifier.weight(1f)
                     )
@@ -470,7 +571,7 @@ fun ExploreScreen(
             }
         }
 
-        // 6. Live Temple Crowd Pulse Strip (Real-time Edge-AI Telemetry)
+        // 6. Live Temple Crowd Pulse Strip
         if (uiState.temples.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -484,11 +585,18 @@ fun ExploreScreen(
                             style = MaterialTheme.typography.headlineMedium,
                             color = CharcoalInk
                         )
-                        Text(
-                            text = "LIVE TELEMETRY",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = SacredForestJade
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = JadeTint
+                        ) {
+                            Text(
+                                text = "LIVE CAMERA AI",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = SacredForestJade,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
 
                     LazyRow(
@@ -531,7 +639,11 @@ fun ExploreScreen(
         if (uiState.filteredTemples.isNotEmpty()) {
             item {
                 Text(
-                    text = if (uiState.searchQuery.isBlank()) "Sacred Destinations" else "Search Results (${uiState.filteredTemples.size})",
+                    text = if (uiState.searchQuery.isBlank() && uiState.selectedFilter == ExploreFilter.ALL) {
+                        "Sacred Destinations"
+                    } else {
+                        "Matching Shrines (${uiState.filteredTemples.size})"
+                    },
                     style = MaterialTheme.typography.headlineMedium,
                     color = CharcoalInk
                 )
@@ -543,7 +655,7 @@ fun ExploreScreen(
                     onClick = { onOpenTempleDetail(temple.id) }
                 )
             }
-        } else if (uiState.temples.isNotEmpty() && uiState.searchQuery.isNotBlank()) {
+        } else if (uiState.temples.isNotEmpty()) {
             item {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -552,7 +664,7 @@ fun ExploreScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "No temples match \"${uiState.searchQuery}\". Try Tirupati, Kashi, Ayodhya, or Simhachalam.",
+                        text = "No temples match the current filter/search. Tap 'All Shrines' to view all destinations.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = WarmSlate,
                         modifier = Modifier.padding(18.dp)
@@ -569,19 +681,26 @@ private fun LivePulseTempleCard(
     crowd: LiveCrowd?,
     onClick: () -> Unit
 ) {
+    val progress = crowd?.occupancyFraction ?: 0.2f
+    val statusColor = when ((crowd?.status ?: "LOW").uppercase()) {
+        "HEAVY" -> VermilionCrimson
+        "MODERATE" -> MarigoldAmber
+        else -> SacredForestJade
+    }
+
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        color = PureAlabaster,
+        shape = RoundedCornerShape(24.dp),
+        color = PureWhite,
         border = BorderStroke(1.dp, HairlineWarmStone),
-        shadowElevation = 3.dp,
-        modifier = Modifier.width(256.dp)
+        shadowElevation = 4.dp,
+        modifier = Modifier.width(260.dp)
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(132.dp)
+                    .height(136.dp)
             ) {
                 TemplePhotoBanner(
                     imageUrl = temple.imageUrl,
@@ -594,9 +713,9 @@ private fun LivePulseTempleCard(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.15f),
+                                    Color.Black.copy(alpha = 0.14f),
                                     Color.Transparent,
-                                    CharcoalInk.copy(alpha = 0.78f)
+                                    CharcoalInk.copy(alpha = 0.80f)
                                 )
                             )
                         )
@@ -618,20 +737,20 @@ private fun LivePulseTempleCard(
                     Icon(
                         imageVector = Icons.Rounded.LocationOn,
                         contentDescription = null,
-                        tint = PureAlabaster,
+                        tint = PureWhite,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = "${temple.city} · Hub ${temple.hubStation}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = PureAlabaster,
+                        color = PureWhite,
                         fontWeight = FontWeight.Medium
                     )
                 }
             }
             Column(
                 modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text(
                     text = temple.name,
@@ -639,6 +758,15 @@ private fun LivePulseTempleCard(
                     color = CharcoalInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+                LinearProgressIndicator(
+                    progress = { progress },
+                    color = statusColor,
+                    trackColor = WarmLimestone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50))
                 )
                 val occupancy = crowd?.let { "${it.netInside}/${it.capacity} inside (${it.occupancyPercent}%)" }
                     ?: "Capacity ${temple.capacity}"
@@ -656,7 +784,8 @@ private fun LivePulseTempleCard(
                     Text(
                         text = crowd?.let { "~${it.waitMins}m wait" } ?: "Live",
                         style = MaterialTheme.typography.labelMedium,
-                        color = WarmSlate
+                        color = statusColor,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -671,17 +800,17 @@ private fun CircuitPresetCard(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        color = PureAlabaster,
+        shape = RoundedCornerShape(24.dp),
+        color = PureWhite,
         border = BorderStroke(1.dp, HairlineWarmStone),
-        shadowElevation = 3.dp,
-        modifier = Modifier.width(276.dp)
+        shadowElevation = 4.dp,
+        modifier = Modifier.width(280.dp)
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(128.dp)
+                    .height(132.dp)
             ) {
                 TemplePhotoBanner(
                     imageUrl = circuit.imageUrl,
@@ -694,45 +823,48 @@ private fun CircuitPresetCard(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.15f),
-                                    CharcoalInk.copy(alpha = 0.65f)
+                                    Color.Black.copy(alpha = 0.14f),
+                                    CharcoalInk.copy(alpha = 0.70f)
                                 )
                             )
                         )
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = BrassTint.copy(alpha = 0.95f),
-                    border = BorderStroke(1.dp, BurnishedBrassGold.copy(alpha = 0.6f)),
+                    color = PureWhite.copy(alpha = 0.94f),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp)
                 ) {
                     Text(
-                        text = "${circuit.badge} · ${circuit.durationDays} DAYS",
+                        text = "${circuit.badge} · ${circuit.durationDays}D",
                         style = MaterialTheme.typography.labelMedium,
-                        color = CharcoalInk,
-                        fontWeight = FontWeight.SemiBold,
+                        color = DeepTempleTerracotta,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
+                Text(
+                    text = circuit.subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = PureWhite,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp)
+                )
             }
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = circuit.title,
                     style = MaterialTheme.typography.titleLarge,
                     color = CharcoalInk,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = circuit.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = WarmSlate,
-                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(
@@ -746,11 +878,18 @@ private fun CircuitPresetCard(
                         color = SacredForestJade,
                         fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = "Plan with AI →",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = DeepTempleTerracotta
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = TerracottaTint
+                    ) {
+                        Text(
+                            text = "Customize →",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = DeepTempleTerracotta,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
         }
@@ -763,10 +902,17 @@ private fun TempleDirectoryCard(
     crowd: LiveCrowd?,
     onClick: () -> Unit
 ) {
+    val progress = crowd?.occupancyFraction ?: 0.25f
+    val statusColor = when ((crowd?.status ?: "LOW").uppercase()) {
+        "HEAVY" -> VermilionCrimson
+        "MODERATE" -> MarigoldAmber
+        else -> SacredForestJade
+    }
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = PureAlabaster,
+        color = PureWhite,
         border = BorderStroke(1.dp, HairlineWarmStone),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
@@ -801,6 +947,15 @@ private fun TempleDirectoryCard(
                     color = WarmSlate,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+                LinearProgressIndicator(
+                    progress = { progress },
+                    color = statusColor,
+                    trackColor = WarmLimestone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
                 )
                 Text(
                     text = if (temple.specialDarshanInr == 0) {

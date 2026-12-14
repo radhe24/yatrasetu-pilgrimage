@@ -48,7 +48,6 @@ import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
 import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.PureAlabaster
 import com.yatrasetu.app.ui.theme.TerracottaTint
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
 import com.yatrasetu.app.ui.theme.WarmSlate
 
 private const val SPLASH_HERO_TIRUPATI =
@@ -68,15 +67,7 @@ fun WelcomeSplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        WarmSandstoneIvory,
-                        TerracottaTint.copy(alpha = 0.65f),
-                        WarmSandstoneIvory
-                    )
-                )
-            )
+            .background(PureAlabaster)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 24.dp, vertical = 20.dp)

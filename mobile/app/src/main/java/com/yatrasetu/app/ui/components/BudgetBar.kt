@@ -24,7 +24,7 @@ import com.yatrasetu.app.ui.theme.CrimsonTint
 import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.MarigoldAmber
-import com.yatrasetu.app.ui.theme.PureAlabaster
+import com.yatrasetu.app.ui.theme.PureWhite
 import com.yatrasetu.app.ui.theme.SacredForestJade
 import com.yatrasetu.app.ui.theme.VermilionCrimson
 import com.yatrasetu.app.ui.theme.WarmLimestone
@@ -35,7 +35,8 @@ fun BudgetBar(
     estimatedInr: Int,
     maxBudgetInr: Int,
     savingsInr: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isCustomized: Boolean = false
 ) {
     val safeMax = maxBudgetInr.coerceAtLeast(1)
     val ratio = (estimatedInr.toFloat() / safeMax.toFloat()).coerceIn(0f, 1.2f)
@@ -43,14 +44,15 @@ fun BudgetBar(
 
     val (barColor, badgeBg, badgeFg, statusText) = when {
         ratio <= 0.85f -> Quad(SacredForestJade, JadeTint, SacredForestJade, "Saved ₹$savingsInr under budget")
-        isUnderBudget -> Quad(MarigoldAmber, AmberTint, MarigoldAmber, "Within budget (₹$savingsInr buffer)")
+        isUnderBudget -> Quad(MarigoldAmber, AmberTint, MarigoldAmber, "Within cap (₹$savingsInr left)")
         else -> Quad(VermilionCrimson, CrimsonTint, VermilionCrimson, "₹${estimatedInr - maxBudgetInr} above cap")
     }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = PureAlabaster,
-        border = BorderStroke(1.dp, HairlineWarmStone),
+        shape = RoundedCornerShape(24.dp),
+        color = PureWhite,
+        border = BorderStroke(1.dp, if (isCustomized) barColor.copy(alpha = 0.35f) else HairlineWarmStone),
+        shadowElevation = 3.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -64,7 +66,7 @@ fun BudgetBar(
             ) {
                 Column {
                     Text(
-                        text = "Estimated Total",
+                        text = if (isCustomized) "CUSTOMIZED LIVE TOTAL" else "ESTIMATED TOTAL",
                         style = MaterialTheme.typography.labelMedium,
                         color = WarmSlate
                     )

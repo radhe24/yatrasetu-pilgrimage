@@ -153,6 +153,7 @@ fun YatraMainShell(
                     userName = userSession.name,
                     language = language,
                     onSearchQueryChange = exploreViewModel::onSearchQueryChange,
+                    onSelectFilter = exploreViewModel::onSelectFilter,
                     onInitializeCatalog = exploreViewModel::initializeCatalog,
                     onOpenProfile = { navController.navigate(YatraRoutes.PROFILE) },
                     onOpenAiPlanner = { presetIds ->
@@ -278,16 +279,30 @@ fun YatraMainShell(
                         uiState = plannerState,
                         onOriginCitySelected = aiPlannerViewModel::setOriginCity,
                         onToggleTemple = aiPlannerViewModel::toggleTemple,
+                        onMoveSelectedTemple = aiPlannerViewModel::moveSelectedTemple,
+                        onPreferredModeChange = aiPlannerViewModel::setPreferredMode,
+                        onTravelPaceChange = aiPlannerViewModel::setTravelPace,
                         onAdultsChange = aiPlannerViewModel::setAdults,
                         onHasSeniorsChange = aiPlannerViewModel::setHasSeniors,
                         onBudgetChange = aiPlannerViewModel::setMaxBudgetInr,
-                        onGeneratePlan = aiPlannerViewModel::generatePlan
+                        onGeneratePlan = aiPlannerViewModel::generatePlan,
+                        onBuildManualPlan = aiPlannerViewModel::buildManualDraftPlan
                     )
                 } else {
                     SmartItineraryScreen(
                         plan = activePlan,
                         uiState = plannerState,
                         onEditInputs = aiPlannerViewModel::backToWizard,
+                        onResetToOriginal = aiPlannerViewModel::resetPlanToOriginal,
+                        onMoveLegWithinDay = aiPlannerViewModel::moveLegWithinDay,
+                        onMoveLegToDay = aiPlannerViewModel::moveLegToDay,
+                        onMoveDay = aiPlannerViewModel::moveDay,
+                        onUpdateLeg = aiPlannerViewModel::updateLeg,
+                        onAddLegToDay = aiPlannerViewModel::addLegToDay,
+                        onRemoveLeg = aiPlannerViewModel::removeLeg,
+                        onAddDay = { aiPlannerViewModel.addDay() },
+                        onUpdateTripDates = aiPlannerViewModel::updateTripDates,
+                        onUpdateDayTitle = aiPlannerViewModel::updateDayTitle,
                         onBookSingleLeg = aiPlannerViewModel::bookSingleLeg,
                         onDismissBookedLegDialog = aiPlannerViewModel::dismissBookedLegDialog,
                         onSaveCompleteYatra = aiPlannerViewModel::saveCompleteYatra,

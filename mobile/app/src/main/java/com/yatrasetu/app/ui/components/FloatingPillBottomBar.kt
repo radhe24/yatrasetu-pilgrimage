@@ -2,6 +2,7 @@ package com.yatrasetu.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,13 +26,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.yatrasetu.app.ui.theme.CharcoalInk
 import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.PureAlabaster
+import com.yatrasetu.app.ui.theme.HairlineWarmStone
+import com.yatrasetu.app.ui.theme.PureWhite
+import com.yatrasetu.app.ui.theme.RoyalViolet
+import com.yatrasetu.app.ui.theme.WarmSlate
 
 enum class TopLevelTab(
     val route: String,
@@ -40,7 +45,7 @@ enum class TopLevelTab(
 ) {
     EXPLORE("explore", "Explore", Icons.Rounded.Explore),
     SERVICES("services", "Services", Icons.Rounded.GridView),
-    AI_YATRA("ai_yatra", "AI Yatra", Icons.Rounded.AutoAwesome),
+    AI_YATRA("ai_yatra", "Yatra Studio", Icons.Rounded.AutoAwesome),
     MY_TRIPS("my_trips", "My Trips", Icons.Rounded.ConfirmationNumber)
 }
 
@@ -54,41 +59,49 @@ fun FloatingPillBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = CharcoalInk.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, PureAlabaster.copy(alpha = 0.14f)),
+            shape = RoundedCornerShape(30.dp),
+            color = PureWhite,
+            border = BorderStroke(1.dp, HairlineWarmStone),
             shadowElevation = 14.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TopLevelTab.entries.forEach { tab ->
                     val selected = currentRoute == tab.route
-                    val pillColor by animateColorAsState(
-                        targetValue = if (selected) DeepTempleTerracotta else Color.Transparent,
-                        label = "navPillBg"
-                    )
                     val contentColor by animateColorAsState(
-                        targetValue = if (selected) PureAlabaster else PureAlabaster.copy(alpha = 0.65f),
+                        targetValue = if (selected) PureWhite else WarmSlate,
                         label = "navPillContent"
                     )
 
                     Surface(
                         onClick = { onTabSelected(tab) },
                         shape = RoundedCornerShape(24.dp),
-                        color = pillColor,
+                        color = Color.Transparent,
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 50.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .then(
+                                if (selected) {
+                                    Modifier.background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(DeepTempleTerracotta, RoyalViolet)
+                                        )
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,

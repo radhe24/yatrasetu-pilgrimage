@@ -2,27 +2,37 @@ package com.yatrasetu.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Modern Royal Indigo + Crisp Porcelain Palette
-val WarmSandstoneIvory = Color(0xFFF6F8FC) // Crisp Cool Porcelain Canvas
-val PureAlabaster = Color(0xFFFFFFFF)      // Elevated Pure White Cards
-val WarmLimestone = Color(0xFFEDF2F7)      // Soft Cool Mist Surface
+// Pure Crisp White Base + Vibrant Sacred Jewel Accents
+val PureWhite = Color(0xFFFFFFFF)
+val WarmSandstoneIvory = PureWhite         // Pure White Base Canvas
+val PureAlabaster = PureWhite              // Crisp White Cards & Surfaces
+val WarmLimestone = Color(0xFFF4F6FB)      // Ultra-soft Cool Tint for tracks/inputs
 
-val DeepTempleTerracotta = Color(0xFF3730A3) // Royal Indigo Primary
-val DeepTerracottaDark = Color(0xFF1E1B4B)   // Midnight Indigo
-val TerracottaTint = Color(0xFFEEF2FF)       // Soft Indigo-50 Tint
+val DeepTempleTerracotta = Color(0xFF4338CA) // Vibrant Royal Indigo Primary
+val DeepTerracottaDark = Color(0xFF1E1B4B)   // Deep Midnight Indigo
+val TerracottaTint = Color(0xFFEEF2FF)       // Soft Indigo-50 Glow
 
-val SacredForestJade = Color(0xFF059669)     // Emerald Mint (Confirmed / Low Crowd / Savings)
+val SacredForestJade = Color(0xFF059669)     // Emerald Mint (Confirmed / Quiet / Savings)
 val JadeTint = Color(0xFFECFDF5)             // Emerald-50 Tint
 
-val BurnishedBrassGold = Color(0xFFF59E0B)   // Luminous Saffron Gold Accent
-val BrassTint = Color(0xFFFFFBEB)            // Soft Amber-50 Highlight
+val BurnishedBrassGold = Color(0xFFF59E0B)   // Luminous Saffron Gold
+val BrassTint = Color(0xFFFFFBEB)            // Soft Gold Tint
 
-val VermilionCrimson = Color(0xFFDC2626)     // Crisp Ruby Alert (Heavy Crowd)
+val CoralSaffron = Color(0xFFF97316)         // Warm Sacred Coral-Orange
+val CoralTint = Color(0xFFFFF7ED)            // Soft Coral Tint
+
+val RoyalViolet = Color(0xFF7C3AED)          // Rich Amethyst Accent
+val VioletTint = Color(0xFFF5F3FF)           // Soft Violet Tint
+
+val AzureTeal = Color(0xFF0284C7)            // Crisp Sky Azure
+val AzureTint = Color(0xFFF0F9FF)            // Soft Azure Tint
+
+val VermilionCrimson = Color(0xFFDC2626)     // Ruby Alert (Heavy Crowd)
 val CrimsonTint = Color(0xFFFEF2F2)
 
 val MarigoldAmber = Color(0xFFD97706)        // Moderate Crowd Amber
 val AmberTint = Color(0xFFFFF7ED)
 
-val CharcoalInk = Color(0xFF0F172A)          // Deep Slate 900 Primary Text
-val WarmSlate = Color(0xFF64748B)            // Cool Slate 500 Secondary Text
-val HairlineWarmStone = Color(0xFFE2E8F0)    // Crisp Slate 200 Subtle Border
+val CharcoalInk = Color(0xFF0F172A)          // Deep Slate-900 Primary Ink
+val WarmSlate = Color(0xFF64748B)            // Slate-500 Secondary Text
+val HairlineWarmStone = Color(0xFFE5E7EB)    // Crisp Neutral-200 Border

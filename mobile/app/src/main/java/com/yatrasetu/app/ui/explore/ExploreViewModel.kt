@@ -16,16 +16,27 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+enum class ExploreFilter(val label: String) {
+    ALL("All Shrines"),
+    QUIET("Quiet Now"),
+    FREE_DARSHAN("Free Darshan"),
+    SOUTH("South India"),
+    NORTH("North India")
+}
+
 data class ExploreUiState(
     val temples: List<Temple> = emptyList(),
     val filteredTemples: List<Temple> = emptyList(),
     val liveCrowdMap: Map<String, LiveCrowd> = emptyMap(),
     val allStays: List<Stay> = emptyList(),
     val searchQuery: String = "",
+    val selectedFilter: ExploreFilter = ExploreFilter.ALL,
     val isSeeding: Boolean = false,
     val seedMessage: String? = null,
     val circuits: List<CircuitPreset> = defaultCircuits
 )
+
+private val SouthStates = setOf("Andhra Pradesh", "Telangana", "Tamil Nadu", "Karnataka", "Kerala")
 
 private val defaultCircuits = listOf(
     CircuitPreset(
@@ -76,6 +87,7 @@ class ExploreViewModel(
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
+    private val selectedFilter = MutableStateFlow(ExploreFilter.ALL)
     private val isSeeding = MutableStateFlow(false)
     private val seedMessage = MutableStateFlow<String?>(null)
 
@@ -83,19 +95,25 @@ class ExploreViewModel(
         catalogRepository.observeTemples(),
         catalogRepository.observeLiveCrowdMap(),
         catalogRepository.observeStays(),
-        searchQuery,
+        combine(searchQuery, selectedFilter) { q, f -> q to f },
         combine(isSeeding, seedMessage) { s, m -> s to m }
-    ) { temples, crowdMap, stays, query, (seeding, message) ->
+    ) { temples, crowdMap, stays, (query, filter), (seeding, message) ->
         val trimmed = query.trim()
-        val filtered = if (trimmed.isEmpty()) {
-            temples
-        } else {
-            temples.filter {
-                it.name.contains(trimmed, ignoreCase = true) ||
-                    it.city.contains(trimmed, ignoreCase = true) ||
-                    it.state.contains(trimmed, ignoreCase = true) ||
-                    it.hubStation.contains(trimmed, ignoreCase = true)
+        val filtered = temples.filter { temple ->
+            val matchesQuery = trimmed.isEmpty() ||
+                temple.name.contains(trimmed, ignoreCase = true) ||
+                temple.city.contains(trimmed, ignoreCase = true) ||
+                temple.state.contains(trimmed, ignoreCase = true) ||
+                temple.hubStation.contains(trimmed, ignoreCase = true)
+
+            val matchesFilter = when (filter) {
+                ExploreFilter.ALL -> true
+                ExploreFilter.QUIET -> crowdMap[temple.id]?.status.equals("LOW", ignoreCase = true)
+                ExploreFilter.FREE_DARSHAN -> temple.specialDarshanInr == 0
+                ExploreFilter.SOUTH -> temple.state in SouthStates
+                ExploreFilter.NORTH -> temple.state !in SouthStates
             }
+            matchesQuery && matchesFilter
         }
         ExploreUiState(
             temples = temples,
@@ -103,6 +121,7 @@ class ExploreViewModel(
             liveCrowdMap = crowdMap,
             allStays = stays,
             searchQuery = query,
+            selectedFilter = filter,
             isSeeding = seeding,
             seedMessage = message
         )
@@ -110,6 +129,10 @@ class ExploreViewModel(
 
     fun onSearchQueryChange(query: String) {
         searchQuery.value = query
+    }
+
+    fun onSelectFilter(filter: ExploreFilter) {
+        selectedFilter.value = filter
     }
 
     fun initializeCatalog() {
@@ -127,10 +150,6 @@ class ExploreViewModel(
             )
             isSeeding.value = false
         }
-    }
-
-    fun clearSeedMessage() {
-        seedMessage.value = null
     }
 
     class Factory(
