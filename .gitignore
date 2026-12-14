@@ -1,0 +1,35 @@
+# Secrets & Credentials (NEVER commit)
+serviceAccountKey.json
+*serviceAccount*.json
+*.pem
+*.jks
+*.keystore
+.env
+.env.*
+
+# Android / Gradle / Kotlin / IDE
+*.iml
+.gradle/
+mobile/.gradle/
+mobile/.kotlin/
+mobile/local.properties
+mobile/build/
+mobile/app/build/
+mobile/.idea/
+mobile/captures/
+mobile/.externalNativeBuild/
+mobile/.cxx/
+
+# CCTV / Python / Node / Electron
+cctv/electron/node_modules/
+cctv/electron/dist/
+cctv/python/__pycache__/
+__pycache__/
+*.py[cod]
+cctv/.ultralytics/
+cctv/.runtime_state.json
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
