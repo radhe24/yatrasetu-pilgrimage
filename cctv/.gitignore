@@ -1,0 +1,6 @@
+electron/node_modules/
+electron/dist/
+python/__pycache__/
+.ultralytics/
+.runtime_state.json
+*.log

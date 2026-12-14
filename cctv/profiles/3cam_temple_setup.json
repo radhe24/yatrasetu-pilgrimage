@@ -1,0 +1,80 @@
+{
+  "profile_name": "3-Camera Temple Control Setup",
+  "description": "Bidirectional Gate + Live Main Hall Presence + Corridor Exit verification.",
+  "settings": {
+    "model_name": "yolo26n_openvino_model",
+    "imgsz": 480,
+    "conf": 0.4,
+    "frame_stride": 2,
+    "jpeg_quality": 75,
+    "max_capacity": 150,
+    "warning_pct": 75,
+    "critical_pct": 90,
+    "occupancy_mode": "auto"
+  },
+  "cameras": [
+    {
+      "id": "cam_outside_gate",
+      "name": "Outside Gate",
+      "source": "0",
+      "posting": "Entry Cam",
+      "duty": "bidirectional",
+      "enabled": false,
+      "line_config": {
+        "orientation": "horizontal",
+        "line_outer": 0.38,
+        "line_inner": 0.62,
+        "direction": "forward"
+      },
+      "roi_config": {
+        "enabled": false,
+        "x1": 0.1,
+        "y1": 0.1,
+        "x2": 0.9,
+        "y2": 0.9
+      }
+    },
+    {
+      "id": "cam_main_hall",
+      "name": "Main Darshan Hall",
+      "source": "http://192.168.1.16:4747/video",
+      "posting": "Hall Cam",
+      "duty": "count_present",
+      "enabled": false,
+      "line_config": {
+        "orientation": "horizontal",
+        "line_outer": 0.38,
+        "line_inner": 0.62,
+        "direction": "forward"
+      },
+      "roi_config": {
+        "enabled": true,
+        "x1": 0.08,
+        "y1": 0.12,
+        "x2": 0.92,
+        "y2": 0.9
+      }
+    },
+    {
+      "id": "cam_corridor_exit",
+      "name": "North Corridor Exit",
+      "source": "http://192.168.1.17:4747/video",
+      "posting": "Exit Cam",
+      "duty": "count_exit",
+      "enabled": false,
+      "line_config": {
+        "orientation": "vertical",
+        "line_outer": 0.38,
+        "line_inner": 0.62,
+        "direction": "forward"
+      },
+      "roi_config": {
+        "enabled": false,
+        "x1": 0.1,
+        "y1": 0.1,
+        "x2": 0.9,
+        "y2": 0.9
+      }
+    }
+  ]
+}

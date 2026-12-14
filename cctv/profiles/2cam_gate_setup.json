@@ -1,0 +1,59 @@
+{
+  "profile_name": "2-Camera Gate Setup (Entry + Exit)",
+  "description": "Dedicated Entry Gate camera paired with a dedicated Exit Gate camera.",
+  "settings": {
+    "model_name": "yolo26n_openvino_model",
+    "imgsz": 480,
+    "conf": 0.4,
+    "frame_stride": 2,
+    "jpeg_quality": 75,
+    "max_capacity": 120,
+    "warning_pct": 75,
+    "critical_pct": 90,
+    "occupancy_mode": "auto"
+  },
+  "cameras": [
+    {
+      "id": "cam_entry_gate",
+      "name": "Main Entrance Gate",
+      "source": "0",
+      "posting": "Entry Cam",
+      "duty": "count_entry",
+      "enabled": false,
+      "line_config": {
+        "orientation": "horizontal",
+        "line_outer": 0.36,
+        "line_inner": 0.62,
+        "direction": "forward"
+      },
+      "roi_config": {
+        "enabled": false,
+        "x1": 0.1,
+        "y1": 0.1,
+        "x2": 0.9,
+        "y2": 0.9
+      }
+    },
+    {
+      "id": "cam_exit_gate",
+      "name": "South Exit Gate",
+      "source": "http://192.168.1.16:4747/video",
+      "posting": "Exit Cam",
+      "duty": "count_exit",
+      "enabled": false,
+      "line_config": {
+        "orientation": "horizontal",
+        "line_outer": 0.36,
+        "line_inner": 0.62,
+        "direction": "reverse"
+      },
+      "roi_config": {
+        "enabled": false,
+        "x1": 0.1,
+        "y1": 0.1,
+        "x2": 0.9,
+        "y2": 0.9
+      }
+    }
+  ]
+}

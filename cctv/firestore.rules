@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isNonEmptyString(val) {
+      return val is string && val.size() > 0 && val.size() <= 200;
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    // Strict per-temple isolation root document
+    match /temples/{templeId} {
+      allow read: if true;
+      allow create, update: if isNonEmptyString(request.resource.data.name);
+      allow delete: if false;
+
+      // 1. Per-temple camera definitions
+      match /cameras/{cameraId} {
+        allow read: if true;
+        allow create, update: if isNonEmptyString(request.resource.data.name)
+          && isNonEmptyString(request.resource.data.source)
+          && isNonEmptyString(request.resource.data.posting)
+          && request.resource.data.duty in ['count_entry', 'count_exit', 'bidirectional', 'count_present'];
+        allow delete: if true;
+      }
+
+      // 2. Per-temple darshan time slots
+      match /time_slots/{slotId} {
+        allow read: if true;
+        allow create, update: if isNonEmptyString(request.resource.data.label)
+          && isNonNegNumber(request.resource.data.capacity)
+          && isNonNegNumber(request.resource.data.bookedCount)
+          && isNonNegNumber(request.resource.data.checkedInCount);
+        allow delete: if true;
+      }
+
+      // 3. Per-temple pilgrim tickets
+      match /tickets/{ticketId} {
+        allow read: if true;
+        allow create, update: if isNonEmptyString(request.resource.data.slotId)
+          && isNonEmptyString(request.resource.data.pilgrimName)
+          && request.resource.data.status in ['Booked', 'Checked-In', 'Exited'];
+        allow delete: if true;
+      }
+
+      // 4. Per-temple live crowd telemetry (crowd_telemetry/live_status)
+      match /crowd_telemetry/{docId} {
+        allow read: if true;
+        allow create, update: if isNonNegNumber(request.resource.data.totalEntries)
+          && isNonNegNumber(request.resource.data.totalExits)
+          && isNonNegNumber(request.resource.data.currentlyInside);
+        allow delete: if false;
+      }
+
+      // 5. Per-temple security alerts & gate dispatch logs
+      match /security_alerts/{alertId} {
+        allow read: if true;
+        allow create, update: if isNonEmptyString(request.resource.data.location)
+          && request.resource.data.severity in ['Warning', 'Critical']
+          && request.resource.data.status in ['Active', 'Acknowledged', 'Resolved'];
+        allow delete: if true;
+      }
+
+      // 6. Per-temple operator credentials (hashed password & salt)
+      match /operator_auth/{docId} {
+        allow read: if true;
+        allow create, update: if isNonEmptyString(request.resource.data.username)
+          && isNonEmptyString(request.resource.data.passwordHash);
+      }
+    }
+
+    // Existing YatraSetu shared read collections (for mobile/web interoperability)
+    match /trains/{docId} { allow read: if true; allow write: if false; }
+    match /buses/{docId} { allow read: if true; allow write: if false; }
+    match /flights/{docId} { allow read: if true; allow write: if false; }
+    match /stays/{docId} { allow read: if true; allow write: if false; }
+    match /config/{docId} { allow read: if true; allow write: if false; }
+    match /live_crowd/{docId} { allow read, write: if true; }
+  }
+}
