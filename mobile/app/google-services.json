@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "308082982105",
+    "project_id": "piligrimage-b1e49",
+    "storage_bucket": "piligrimage-b1e49.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:308082982105:android:6eeb66531abb099b1652c8",
+        "android_client_info": {
+          "package_name": "com.example.piligrimage"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "308082982105-pl5s4fco66qq3tfbn6v0ti7tqi9shqvl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCtcx3h7uNI7JCCK_BnUEJCtjdEIIv7U3c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "308082982105-pl5s4fco66qq3tfbn6v0ti7tqi9shqvl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
