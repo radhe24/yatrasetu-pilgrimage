@@ -3,6 +3,7 @@ package com.yatrasetu.app.ui.services
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,18 +16,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,21 +38,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.ServiceType
-import com.yatrasetu.app.ui.trips.DigitalPassDialog
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.BrassTint
 import com.yatrasetu.app.ui.theme.CharcoalInk
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
-import com.yatrasetu.app.ui.theme.PureAlabaster
 import com.yatrasetu.app.ui.theme.SacredForestJade
-import com.yatrasetu.app.ui.theme.TerracottaTint
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
-import com.yatrasetu.app.ui.theme.WarmSlate
+
+private val CustomBusCoaches = listOf(
+    "AC Seater" to 650,
+    "AC Sleeper" to 1150,
+    "Volvo Multi-Axle" to 1450
+)
+
+private val FlightCabins = listOf(
+    "Economy" to 4299,
+    "Flex Plus" to 5699,
+    "Business" to 11900
+)
 
 @Composable
 fun BusBookingScreen(
     uiState: ServicesUiState,
+    cartCount: Int = 0,
+    onOpenCart: () -> Unit = {},
     onBack: () -> Unit,
     onSubmitBooking: (
         templeId: String,
@@ -67,36 +74,65 @@ fun BusBookingScreen(
         hasSeniors: Boolean,
         amountInr: Int
     ) -> Unit,
-    onDismissConfirmation: () -> Unit,
-    onGoToTrips: () -> Unit
+    onAddToCart: (
+        templeId: String,
+        serviceType: ServiceType,
+        title: String,
+        subtitle: String,
+        travelDate: String,
+        slotTime: String,
+        devoteeCount: Int,
+        hasSeniors: Boolean,
+        amountInr: Int
+    ) -> Unit = { _, _, _, _, _, _, _, _, _ -> }
 ) {
     val dates = remember { ServicesViewModel.upcomingDates(7) }
+    var fromQuery by remember { mutableStateOf("") }
+    var toQuery by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(dates.first()) }
     var seats by remember { mutableIntStateOf(2) }
+    var customBusIdx by remember { mutableIntStateOf(1) }
 
-    uiState.confirmedBooking?.let { booking ->
-        DigitalPassDialog(
-            booking = booking,
-            onDismiss = {
-                onDismissConfirmation()
-                onGoToTrips()
-            }
-        )
+    val filteredBuses = remember(uiState.buses, fromQuery, toQuery) {
+        val fq = fromQuery.trim()
+        val tq = toQuery.trim()
+        uiState.buses.filter { bus ->
+            (fq.isEmpty() || bus.fromCity.contains(fq, ignoreCase = true)) &&
+                (tq.isEmpty() || bus.toCity.contains(tq, ignoreCase = true))
+        }
     }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmSandstoneIvory)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             BookingHeader(
-                title = "Pilgrim Bus Coaches",
-                subtitle = "APSRTC, TSRTC, UPSRTC & AC Volvo departures",
+                title = "Intercity Bus Coaches",
+                subtitle = "Volvo AC, Sleeper & RTC buses · Cart & UPI Checkout",
+                cartCount = cartCount,
+                onOpenCart = onOpenCart,
                 onBack = onBack
+            )
+        }
+
+        item {
+            RouteFilterCard(
+                fromValue = fromQuery,
+                toValue = toQuery,
+                fromLabel = "From City",
+                toLabel = "To City",
+                onFromChange = { fromQuery = it },
+                onToChange = { toQuery = it },
+                onSwap = {
+                    val tmp = fromQuery
+                    fromQuery = toQuery
+                    toQuery = tmp
+                }
             )
         }
 
@@ -112,7 +148,89 @@ fun BusBookingScreen(
             )
         }
 
-        items(uiState.buses, key = { it.id }) { bus ->
+        if (fromQuery.isNotBlank() || toQuery.isNotBlank() || filteredBuses.isEmpty()) {
+            item {
+                val origin = fromQuery.trim().ifBlank { "Departure City" }
+                val dest = toQuery.trim().ifBlank { "Destination City" }
+                val (coachType, unitFare) = CustomBusCoaches[customBusIdx]
+                val totalCustom = unitFare * seats
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Book Intercity Bus · $origin → $dest",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(CustomBusCoaches.indices.toList()) { idx ->
+                                val item = CustomBusCoaches[idx]
+                                FilterChip(
+                                    selected = customBusIdx == idx,
+                                    onClick = { customBusIdx = idx },
+                                    label = { Text("${item.first} · ₹${item.second}") }
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = {
+                                    onAddToCart(
+                                        "",
+                                        ServiceType.BUS,
+                                        "Express Coach · $origin → $dest",
+                                        "$coachType · $seats seat(s) · Live GPS",
+                                        selectedDate,
+                                        "09:30 PM – 05:45 AM",
+                                        seats,
+                                        false,
+                                        totalCustom
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("+ Cart")
+                            }
+                            Button(
+                                onClick = {
+                                    onSubmitBooking(
+                                        "",
+                                        ServiceType.BUS,
+                                        "Express Coach · $origin → $dest",
+                                        "$coachType · $seats seat(s) · Live GPS",
+                                        selectedDate,
+                                        "09:30 PM – 05:45 AM",
+                                        seats,
+                                        false,
+                                        totalCustom
+                                    )
+                                },
+                                enabled = !uiState.isSubmitting,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text("Book $seats Seat(s) · ₹$totalCustom")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        items(filteredBuses, key = { it.id }) { bus ->
             val total = bus.fare * seats
             val templeId = uiState.temples.firstOrNull {
                 it.city.equals(bus.toCity, ignoreCase = true)
@@ -120,8 +238,8 @@ fun BusBookingScreen(
 
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = PureAlabaster,
-                border = BorderStroke(1.dp, HairlineWarmStone),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -132,7 +250,7 @@ fun BusBookingScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(bus.operator, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                        Text(bus.operator, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Surface(shape = RoundedCornerShape(50), color = JadeTint) {
                             Text(
                                 text = "${bus.seatsLeft} seats left",
@@ -145,7 +263,7 @@ fun BusBookingScreen(
                     Text(
                         text = "${bus.busType} · ${bus.fromCity} → ${bus.toCity}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = WarmSlate
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -155,28 +273,49 @@ fun BusBookingScreen(
                         Text(
                             text = "${bus.depTime} – ${bus.arrTime} (${bus.durationHrs}h)",
                             style = MaterialTheme.typography.labelLarge,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Button(
-                            onClick = {
-                                onSubmitBooking(
-                                    templeId,
-                                    ServiceType.BUS,
-                                    "${bus.operator} · ${bus.fromCity} → ${bus.toCity}",
-                                    "${bus.busType} · $seats seat(s)",
-                                    selectedDate,
-                                    "${bus.depTime} – ${bus.arrTime}",
-                                    seats,
-                                    false,
-                                    total
-                                )
-                            },
-                            enabled = !uiState.isSubmitting,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = DeepTempleTerracotta),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Book · ₹$total")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = {
+                                    onAddToCart(
+                                        templeId,
+                                        ServiceType.BUS,
+                                        "${bus.operator} · ${bus.fromCity} → ${bus.toCity}",
+                                        "${bus.busType} · $seats seat(s)",
+                                        selectedDate,
+                                        "${bus.depTime} – ${bus.arrTime}",
+                                        seats,
+                                        false,
+                                        total
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("+ Cart")
+                            }
+                            Button(
+                                onClick = {
+                                    onSubmitBooking(
+                                        templeId,
+                                        ServiceType.BUS,
+                                        "${bus.operator} · ${bus.fromCity} → ${bus.toCity}",
+                                        "${bus.busType} · $seats seat(s)",
+                                        selectedDate,
+                                        "${bus.depTime} – ${bus.arrTime}",
+                                        seats,
+                                        false,
+                                        total
+                                    )
+                                },
+                                enabled = !uiState.isSubmitting,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Book · ₹$total")
+                            }
                         }
                     }
                 }
@@ -188,6 +327,8 @@ fun BusBookingScreen(
 @Composable
 fun FlightBookingScreen(
     uiState: ServicesUiState,
+    cartCount: Int = 0,
+    onOpenCart: () -> Unit = {},
     onBack: () -> Unit,
     onSubmitBooking: (
         templeId: String,
@@ -200,36 +341,65 @@ fun FlightBookingScreen(
         hasSeniors: Boolean,
         amountInr: Int
     ) -> Unit,
-    onDismissConfirmation: () -> Unit,
-    onGoToTrips: () -> Unit
+    onAddToCart: (
+        templeId: String,
+        serviceType: ServiceType,
+        title: String,
+        subtitle: String,
+        travelDate: String,
+        slotTime: String,
+        devoteeCount: Int,
+        hasSeniors: Boolean,
+        amountInr: Int
+    ) -> Unit = { _, _, _, _, _, _, _, _, _ -> }
 ) {
     val dates = remember { ServicesViewModel.upcomingDates(7) }
+    var fromQuery by remember { mutableStateOf("") }
+    var toQuery by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(dates.first()) }
     var flyers by remember { mutableIntStateOf(1) }
+    var cabinIdx by remember { mutableIntStateOf(0) }
 
-    uiState.confirmedBooking?.let { booking ->
-        DigitalPassDialog(
-            booking = booking,
-            onDismiss = {
-                onDismissConfirmation()
-                onGoToTrips()
-            }
-        )
+    val filteredFlights = remember(uiState.flights, fromQuery, toQuery) {
+        val fq = fromQuery.trim()
+        val tq = toQuery.trim()
+        uiState.flights.filter { flt ->
+            (fq.isEmpty() || flt.fromCity.contains(fq, ignoreCase = true) || flt.fromIata.contains(fq, ignoreCase = true)) &&
+                (tq.isEmpty() || flt.toCity.contains(tq, ignoreCase = true) || flt.toIata.contains(tq, ignoreCase = true))
+        }
     }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmSandstoneIvory)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             BookingHeader(
-                title = "Pilgrim Flights",
-                subtitle = "Direct flights to Tirupati (TIR), Varanasi (VNS) & Ayodhya (AYJ)",
+                title = "Airplane & Flight Booking",
+                subtitle = "Cabin, baggage & traveller details · 5:00 UPI checkout",
+                cartCount = cartCount,
+                onOpenCart = onOpenCart,
                 onBack = onBack
+            )
+        }
+
+        item {
+            RouteFilterCard(
+                fromValue = fromQuery,
+                toValue = toQuery,
+                fromLabel = "From City / Airport (e.g. DEL, HYD)",
+                toLabel = "To City / Airport (e.g. BLR, TIR, BOM)",
+                onFromChange = { fromQuery = it },
+                onToChange = { toQuery = it },
+                onSwap = {
+                    val tmp = fromQuery
+                    fromQuery = toQuery
+                    toQuery = tmp
+                }
             )
         }
 
@@ -245,16 +415,103 @@ fun FlightBookingScreen(
             )
         }
 
-        items(uiState.flights, key = { it.id }) { flight ->
-            val total = flight.fare * flyers
+        if (fromQuery.isNotBlank() || toQuery.isNotBlank() || filteredFlights.isEmpty()) {
+            item {
+                val origin = fromQuery.trim().ifBlank { "Origin Airport" }
+                val dest = toQuery.trim().ifBlank { "Destination Airport" }
+                val (cabin, unitFare) = FlightCabins[cabinIdx]
+                val totalCustom = unitFare * flyers
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Book Direct Flight · $origin → $dest",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(FlightCabins.indices.toList()) { idx ->
+                                val item = FlightCabins[idx]
+                                FilterChip(
+                                    selected = cabinIdx == idx,
+                                    onClick = { cabinIdx = idx },
+                                    label = { Text("${item.first} · ₹${item.second}") }
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = {
+                                    onAddToCart(
+                                        "",
+                                        ServiceType.FLIGHT,
+                                        "IndiGo 6E-418 · $origin → $dest",
+                                        "$cabin Cabin · $flyers traveler(s) · Web Check-in Ready",
+                                        selectedDate,
+                                        "08:20 AM – 10:15 AM",
+                                        flyers,
+                                        false,
+                                        totalCustom
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("+ Cart")
+                            }
+                            Button(
+                                onClick = {
+                                    onSubmitBooking(
+                                        "",
+                                        ServiceType.FLIGHT,
+                                        "IndiGo 6E-418 · $origin → $dest",
+                                        "$cabin Cabin · $flyers traveler(s) · Web Check-in Ready",
+                                        selectedDate,
+                                        "08:20 AM – 10:15 AM",
+                                        flyers,
+                                        false,
+                                        totalCustom
+                                    )
+                                },
+                                enabled = !uiState.isSubmitting,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text("Book Flight ($cabin) · ₹$totalCustom")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        items(filteredFlights, key = { it.id }) { flight ->
+            val cabinMultiplier = when (cabinIdx) {
+                1 -> 1.25
+                2 -> 2.3
+                else -> 1.0
+            }
+            val total = (flight.fare * cabinMultiplier * flyers).toInt()
             val templeId = uiState.temples.firstOrNull {
                 it.city.equals(flight.toCity, ignoreCase = true)
             }?.id.orEmpty()
 
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = PureAlabaster,
-                border = BorderStroke(1.dp, HairlineWarmStone),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -268,7 +525,7 @@ fun FlightBookingScreen(
                         Text(
                             text = "${flight.airline} · ${flight.flightNo}",
                             style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Surface(shape = RoundedCornerShape(50), color = BrassTint) {
                             Text(
@@ -283,7 +540,7 @@ fun FlightBookingScreen(
                     Text(
                         text = "${flight.fromCity} (${flight.fromIata}) → ${flight.toCity} (${flight.toIata})",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold
                     )
 
@@ -295,30 +552,110 @@ fun FlightBookingScreen(
                         Text(
                             text = "${flight.depTime} – ${flight.arrTime}",
                             style = MaterialTheme.typography.labelLarge,
-                            color = WarmSlate
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Button(
-                            onClick = {
-                                onSubmitBooking(
-                                    templeId,
-                                    ServiceType.FLIGHT,
-                                    "${flight.airline} ${flight.flightNo}",
-                                    "${flight.fromIata} → ${flight.toIata} · $flyers traveler(s)",
-                                    selectedDate,
-                                    "${flight.depTime} – ${flight.arrTime}",
-                                    flyers,
-                                    false,
-                                    total
-                                )
-                            },
-                            enabled = !uiState.isSubmitting,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = DeepTempleTerracotta),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Book · ₹$total")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = {
+                                    onAddToCart(
+                                        templeId,
+                                        ServiceType.FLIGHT,
+                                        "${flight.airline} ${flight.flightNo}",
+                                        "${flight.fromIata} → ${flight.toIata} · $flyers traveler(s) · ${FlightCabins[cabinIdx].first}",
+                                        selectedDate,
+                                        "${flight.depTime} – ${flight.arrTime}",
+                                        flyers,
+                                        false,
+                                        total
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("+ Cart")
+                            }
+                            Button(
+                                onClick = {
+                                    onSubmitBooking(
+                                        templeId,
+                                        ServiceType.FLIGHT,
+                                        "${flight.airline} ${flight.flightNo}",
+                                        "${flight.fromIata} → ${flight.toIata} · $flyers traveler(s) · ${FlightCabins[cabinIdx].first}",
+                                        selectedDate,
+                                        "${flight.depTime} – ${flight.arrTime}",
+                                        flyers,
+                                        false,
+                                        total
+                                    )
+                                },
+                                enabled = !uiState.isSubmitting,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Book · ₹$total")
+                            }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteFilterCard(
+    fromValue: String,
+    toValue: String,
+    fromLabel: String,
+    toLabel: String,
+    onFromChange: (String) -> Unit,
+    onToChange: (String) -> Unit,
+    onSwap: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = fromValue,
+                    onValueChange = onFromChange,
+                    label = { Text(fromLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = toValue,
+                    onValueChange = onToChange,
+                    label = { Text(toLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Surface(
+                onClick = onSwap,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    PilgrimIcon(
+                        imageVector = PilgrimIcons.SwapArrows,
+                        contentDescription = "Swap cities",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         }
@@ -329,6 +666,8 @@ fun FlightBookingScreen(
 private fun BookingHeader(
     title: String,
     subtitle: String,
+    cartCount: Int = 0,
+    onOpenCart: () -> Unit = {},
     onBack: () -> Unit
 ) {
     Row(
@@ -338,20 +677,35 @@ private fun BookingHeader(
         Surface(
             onClick = onBack,
             shape = RoundedCornerShape(14.dp),
-            color = PureAlabaster,
-            border = BorderStroke(1.dp, HairlineWarmStone),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.size(48.dp)
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            PilgrimIcon(
+                imageVector = PilgrimIcons.BackArrow,
                 contentDescription = "Back",
-                tint = CharcoalInk,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(12.dp)
             )
         }
-        Column {
-            Text(text = title, style = MaterialTheme.typography.headlineLarge, color = CharcoalInk)
-            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = WarmSlate)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (cartCount > 0) {
+            Surface(
+                onClick = onOpenCart,
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = "Cart ($cartCount)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }
@@ -368,8 +722,8 @@ private fun DateAndCountCard(
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = PureAlabaster,
-        border = BorderStroke(1.dp, HairlineWarmStone),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -384,8 +738,8 @@ private fun DateAndCountCard(
                         onClick = { onSelectDate(date) },
                         label = { Text(date) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = TerracottaTint,
-                            selectedLabelColor = DeepTempleTerracotta
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.primary
                         ),
                         modifier = Modifier.heightIn(min = 44.dp)
                     )
@@ -396,14 +750,14 @@ private fun DateAndCountCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(countLabel, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                Text(countLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDecrement, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Remove, contentDescription = "Decrease")
+                        PilgrimIcon(PilgrimIcons.MinusLine, contentDescription = "Decrease", modifier = Modifier.size(20.dp))
                     }
                     Text(count.toString(), style = MaterialTheme.typography.titleMedium)
                     IconButton(onClick = onIncrement, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Increase")
+                        PilgrimIcon(PilgrimIcons.AddPlus, contentDescription = "Increase", modifier = Modifier.size(20.dp))
                     }
                 }
             }

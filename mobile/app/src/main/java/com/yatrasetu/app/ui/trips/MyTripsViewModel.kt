@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yatrasetu.app.data.repository.BookingRepository
+import com.yatrasetu.app.data.repository.CatalogRepository
 import com.yatrasetu.app.domain.model.BookingRecord
 import com.yatrasetu.app.domain.model.TripRecord
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,60 +14,100 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class PassFilter(val label: String) {
+enum class BookingCategoryTab(val label: String) {
     ALL("All"),
     DARSHAN("Darshan"),
-    TRAVEL("Travel"),
-    STAYS("Stays")
+    ACCOMMODATION("Stays"),
+    TRANSPORT("Transport")
+}
+
+enum class BookingStatusFilter(val label: String) {
+    UPCOMING("Active"),
+    PAST("Past"),
+    CANCELED("Canceled")
 }
 
 data class MyTripsUiState(
     val bookings: List<BookingRecord> = emptyList(),
+    val activeTicketsCount: Int = 0,
     val filteredBookings: List<BookingRecord> = emptyList(),
     val trips: List<TripRecord> = emptyList(),
-    val selectedFilter: PassFilter = PassFilter.ALL,
+    val templeImageById: Map<String, String> = emptyMap(),
+    val selectedCategory: BookingCategoryTab = BookingCategoryTab.ALL,
+    val selectedStatusFilter: BookingStatusFilter = BookingStatusFilter.UPCOMING,
     val selectedBookingForDialog: BookingRecord? = null
 )
 
 class MyTripsViewModel(
     private val uid: String,
-    private val bookingRepository: BookingRepository
+    private val bookingRepository: BookingRepository,
+    catalogRepository: CatalogRepository
 ) : ViewModel() {
 
-    private val selectedFilter = MutableStateFlow(PassFilter.ALL)
-    private val selectedBookingForDialog = MutableStateFlow<BookingRecord?>(null)
+    private val selectedCategory = MutableStateFlow(BookingCategoryTab.ALL)
+    private val selectedStatusFilter = MutableStateFlow(BookingStatusFilter.UPCOMING)
+    private val selectedBookingIdForDialog = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<MyTripsUiState> = combine(
         bookingRepository.observeUserBookings(uid),
         bookingRepository.observeUserTrips(uid),
-        selectedFilter,
-        selectedBookingForDialog
-    ) { bookings, trips, filter, activeDialog ->
-        val filtered = when (filter) {
-            PassFilter.ALL -> bookings
-            PassFilter.DARSHAN -> bookings.filter { it.serviceType == "DARSHAN" }
-            PassFilter.TRAVEL -> bookings.filter { it.serviceType in setOf("TRAIN", "BUS", "FLIGHT", "CAB") }
-            PassFilter.STAYS -> bookings.filter { it.serviceType == "STAY" }
+        catalogRepository.observeTemples(),
+        combine(selectedCategory, selectedStatusFilter) { c, s -> c to s },
+        selectedBookingIdForDialog
+    ) { bookings, trips, temples, (category, statusFilter), dialogId ->
+        val imageMap = temples.associate { it.id to it.imageUrl }
+
+        val byCategory = bookings.filter { record ->
+            when (category) {
+                BookingCategoryTab.ALL -> true
+                BookingCategoryTab.DARSHAN -> record.serviceType == "DARSHAN"
+                BookingCategoryTab.ACCOMMODATION -> record.serviceType == "STAY"
+                BookingCategoryTab.TRANSPORT -> record.serviceType in setOf("TRAIN", "BUS", "FLIGHT", "CAB")
+            }
         }
+
+        val byStatus = byCategory.filter { record ->
+            when (statusFilter) {
+                BookingStatusFilter.UPCOMING -> record.isLiveActive
+                BookingStatusFilter.PAST -> record.isCompleted
+                BookingStatusFilter.CANCELED -> record.isCanceled
+            }
+        }
+
+        val activeDialog = dialogId?.let { id -> bookings.firstOrNull { it.bookingId == id } }
+
         MyTripsUiState(
             bookings = bookings,
-            filteredBookings = filtered,
+            activeTicketsCount = bookings.count { it.isLiveActive },
+            filteredBookings = byStatus,
             trips = trips,
-            selectedFilter = filter,
+            templeImageById = imageMap,
+            selectedCategory = category,
+            selectedStatusFilter = statusFilter,
             selectedBookingForDialog = activeDialog
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MyTripsUiState())
 
-    fun selectFilter(filter: PassFilter) {
-        selectedFilter.value = filter
+    fun selectCategory(category: BookingCategoryTab) {
+        selectedCategory.value = category
+    }
+
+    fun selectStatusFilter(filter: BookingStatusFilter) {
+        selectedStatusFilter.value = filter
     }
 
     fun openPassDialog(booking: BookingRecord) {
-        selectedBookingForDialog.value = booking
+        selectedBookingIdForDialog.value = booking.bookingId
     }
 
     fun dismissPassDialog() {
-        selectedBookingForDialog.value = null
+        selectedBookingIdForDialog.value = null
+    }
+
+    fun advanceBookingStage(booking: BookingRecord) {
+        viewModelScope.launch {
+            bookingRepository.advanceBookingStage(booking)
+        }
     }
 
     fun cancelBooking(bookingId: String) {
@@ -77,11 +118,12 @@ class MyTripsViewModel(
 
     class Factory(
         private val uid: String,
-        private val bookingRepository: BookingRepository
+        private val bookingRepository: BookingRepository,
+        private val catalogRepository: CatalogRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return MyTripsViewModel(uid, bookingRepository) as T
+            return MyTripsViewModel(uid, bookingRepository, catalogRepository) as T
         }
     }
 }

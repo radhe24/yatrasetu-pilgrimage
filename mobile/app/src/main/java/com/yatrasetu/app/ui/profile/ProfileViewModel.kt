@@ -4,13 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.yatrasetu.app.config.AppConfig
+import com.yatrasetu.app.data.local.AppUiSettings
 import com.yatrasetu.app.data.local.PreferencesManager
 import com.yatrasetu.app.data.repository.AuthRepository
+import com.yatrasetu.app.data.repository.BookingRepository
 import com.yatrasetu.app.data.repository.CatalogRepository
+import com.yatrasetu.app.data.repository.CommunityRepository
 import com.yatrasetu.app.data.seed.FirestoreSeeder
+import com.yatrasetu.app.domain.model.AppLanguage
 import com.yatrasetu.app.domain.model.CoTraveler
 import com.yatrasetu.app.domain.model.LiveCrowd
 import com.yatrasetu.app.domain.model.Temple
+import com.yatrasetu.app.domain.model.TripRecord
 import com.yatrasetu.app.domain.model.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,9 +26,12 @@ import kotlinx.coroutines.launch
 
 data class ProfileUiState(
     val userProfile: UserProfile = UserProfile(),
+    val uiSettings: AppUiSettings = AppUiSettings(),
+    val language: AppLanguage = AppLanguage.ENGLISH,
     val lambdaEndpointUrl: String = AppConfig.FULL_ENDPOINT_URL,
     val temples: List<Temple> = emptyList(),
     val liveCrowdMap: Map<String, LiveCrowd> = emptyMap(),
+    val savedTrips: List<TripRecord> = emptyList(),
     val isBusy: Boolean = false,
     val feedbackMessage: String? = null
 )
@@ -31,30 +39,99 @@ data class ProfileUiState(
 class ProfileViewModel(
     private val uid: String,
     private val authRepository: AuthRepository,
-    private val catalogRepository: CatalogRepository,
+    catalogRepository: CatalogRepository,
+    bookingRepository: BookingRepository,
+    private val communityRepository: CommunityRepository,
     private val firestoreSeeder: FirestoreSeeder,
     private val preferencesManager: PreferencesManager
 ) : ViewModel() {
 
     private val isBusy = MutableStateFlow(false)
     private val feedbackMessage = MutableStateFlow<String?>(null)
+    private val catalogRepo = catalogRepository
+
+    private val settingsFlow = combine(
+        preferencesManager.appUiSettings,
+        preferencesManager.languageCode,
+        preferencesManager.lambdaEndpointUrl
+    ) { ui, langCode, lambdaUrl ->
+        Triple(ui, AppLanguage.fromCode(langCode), lambdaUrl)
+    }
 
     val uiState: StateFlow<ProfileUiState> = combine(
         authRepository.observeUserProfile(uid),
-        preferencesManager.lambdaEndpointUrl,
-        catalogRepository.observeTemples(),
-        catalogRepository.observeLiveCrowdMap(),
+        settingsFlow,
+        combine(
+            catalogRepository.observeTemples(),
+            catalogRepository.observeLiveCrowdMap(),
+            bookingRepository.observeUserTrips(uid)
+        ) { t, c, trips -> Triple(t, c, trips) },
         combine(isBusy, feedbackMessage) { b, m -> b to m }
-    ) { profile, lambdaUrl, temples, crowdMap, (busy, msg) ->
+    ) { profile, (uiSettings, lang, lambdaUrl), (temples, crowdMap, trips), (busy, msg) ->
         ProfileUiState(
             userProfile = profile,
+            uiSettings = uiSettings,
+            language = lang,
             lambdaEndpointUrl = lambdaUrl,
             temples = temples,
             liveCrowdMap = crowdMap,
+            savedTrips = trips,
             isBusy = busy,
             feedbackMessage = msg
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
+
+    fun setDarkMode(enabled: Boolean) {
+        viewModelScope.launch { preferencesManager.setDarkMode(enabled) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesManager.setNotificationsEnabled(enabled) }
+    }
+
+    fun setAccessibilityLargeText(enabled: Boolean) {
+        viewModelScope.launch { preferencesManager.setAccessibilityLargeText(enabled) }
+    }
+
+    fun setLanguage(lang: AppLanguage) {
+        viewModelScope.launch {
+            preferencesManager.setLanguage(lang.code)
+            authRepository.updateLanguageInCloud(uid, lang.code)
+            feedbackMessage.value = "Language set to ${lang.nativeLabel}."
+        }
+    }
+
+    fun updatePersonalInfo(
+        name: String,
+        email: String,
+        phoneNumber: String,
+        age: Int,
+        emergencyContact: String,
+        homeStation: String
+    ) {
+        viewModelScope.launch {
+            authRepository.updateProfileDetails(
+                uid = uid,
+                name = name,
+                email = email,
+                phoneNumber = phoneNumber,
+                age = age,
+                emergencyContact = emergencyContact,
+                homeStation = homeStation
+            ).fold(
+                onSuccess = { feedbackMessage.value = "Profile saved to Cloud Firestore." },
+                onFailure = { feedbackMessage.value = it.localizedMessage }
+            )
+        }
+    }
+
+    fun updateVerifiedId(label: String) {
+        if (label.isBlank()) return
+        viewModelScope.launch {
+            preferencesManager.setVerifiedIdLabel(label)
+            feedbackMessage.value = "Verified ID updated."
+        }
+    }
 
     fun addCoTraveler(name: String, age: Int) {
         if (name.isBlank()) return
@@ -97,7 +174,7 @@ class ProfileViewModel(
             isBusy.value = true
             firestoreSeeder.seedAll().fold(
                 onSuccess = { count ->
-                    feedbackMessage.value = "Seeded $count Firestore catalog & crowd documents."
+                    feedbackMessage.value = "Synced $count Firestore catalog, guides, posts & crowd docs."
                 },
                 onFailure = { err ->
                     feedbackMessage.value = err.localizedMessage ?: "Firestore seed failed."
@@ -109,7 +186,7 @@ class ProfileViewModel(
 
     fun simulateCrowd(temple: Temple, targetStatus: String) {
         viewModelScope.launch {
-            catalogRepository.simulateCrowdUpdate(temple.id, temple.capacity, targetStatus).fold(
+            catalogRepo.simulateCrowdUpdate(temple.id, temple.capacity, targetStatus).fold(
                 onSuccess = {
                     feedbackMessage.value = "Updated ${temple.city} live_crowd to $targetStatus."
                 },
@@ -117,6 +194,15 @@ class ProfileViewModel(
                     feedbackMessage.value = err.localizedMessage ?: "Crowd update failed."
                 }
             )
+        }
+    }
+
+    fun sendFeedback(message: String) {
+        if (message.isBlank()) return
+        viewModelScope.launch {
+            val author = uiState.value.userProfile.name.ifBlank { "Pilgrim" }
+            communityRepository.submitFeedback(uid, author, message)
+            feedbackMessage.value = "Thank you! Your feedback has been recorded."
         }
     }
 
@@ -128,6 +214,8 @@ class ProfileViewModel(
         private val uid: String,
         private val authRepository: AuthRepository,
         private val catalogRepository: CatalogRepository,
+        private val bookingRepository: BookingRepository,
+        private val communityRepository: CommunityRepository,
         private val firestoreSeeder: FirestoreSeeder,
         private val preferencesManager: PreferencesManager
     ) : ViewModelProvider.Factory {
@@ -137,6 +225,8 @@ class ProfileViewModel(
                 uid,
                 authRepository,
                 catalogRepository,
+                bookingRepository,
+                communityRepository,
                 firestoreSeeder,
                 preferencesManager
             ) as T

@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 
 data class AiPlannerInputState(
     val originCity: String = "Visakhapatnam",
-    val selectedTempleIds: List<String> = listOf("tirupati", "srikalahasti"),
+    val selectedTempleIds: List<String> = listOf("tirupati", "srikalahasti", "kanipakam"),
     val adults: Int = 2,
     val hasSeniors: Boolean = true,
     val maxBudgetInr: Int = 14000,
@@ -70,6 +70,7 @@ class AiPlannerViewModel(
     private val latestBookedLeg = MutableStateFlow<BookingRecord?>(null)
     private val isSavingTrip = MutableStateFlow(false)
     private val savedTripMessage = MutableStateFlow<String?>(null)
+    private var userOpenedWizard = false
 
     private val catalogFlow = combine(
         catalogRepository.observeTemples(),
@@ -79,6 +80,16 @@ class AiPlannerViewModel(
         combine(catalogRepository.observeFlights(), catalogRepository.observeStays()) { f, s -> f to s }
     ) { temples, crowdMap, trains, buses, (flights, stays) ->
         CatalogBundle(temples, crowdMap, trains, buses, flights, stays)
+    }
+
+    init {
+        viewModelScope.launch {
+            catalogFlow.collect { catalog ->
+                if (!userOpenedWizard && planResponse.value == null && catalog.temples.isNotEmpty()) {
+                    buildManualDraftPlanFromCatalog(catalog)
+                }
+            }
+        }
     }
 
     private val planStatusFlow = combine(
@@ -219,6 +230,7 @@ class AiPlannerViewModel(
             )
             aiPlannerRepository.generatePlan(request).fold(
                 onSuccess = { response ->
+                    userOpenedWizard = false
                     planResponse.value = response
                     originalAiPlan.value = response
                     isPlanCustomized.value = false
@@ -233,8 +245,22 @@ class AiPlannerViewModel(
     }
 
     fun buildManualDraftPlan() {
+        userOpenedWizard = false
         val state = uiState.value
-        val current = state.input
+        buildManualDraftPlanFromCatalog(
+            CatalogBundle(
+                temples = state.temples,
+                crowdMap = state.liveCrowdMap,
+                trains = state.trains,
+                buses = state.buses,
+                flights = state.flights,
+                stays = state.stays
+            )
+        )
+    }
+
+    private fun buildManualDraftPlanFromCatalog(catalog: CatalogBundle) {
+        val current = inputState.value
         if (current.selectedTempleIds.isEmpty()) {
             errorMessage.value = "Please select at least 1 temple to start building your plan."
             return
@@ -244,8 +270,8 @@ class AiPlannerViewModel(
         bookedLegKeys.value = emptySet()
 
         val origin = current.originCity.trim().ifBlank { "Visakhapatnam" }
-        val templeMap = state.temples.associateBy { it.id }
-        val stayByTemple = state.stays.groupBy { it.templeId }
+        val templeMap = catalog.temples.associateBy { it.id }
+        val stayByTemple = catalog.stays.groupBy { it.templeId }
 
         val days = current.selectedTempleIds.mapIndexed { idx, tid ->
             val temple = templeMap[tid]
@@ -254,11 +280,11 @@ class AiPlannerViewModel(
             val legs = mutableListOf<LambdaTripLeg>()
 
             if (idx == 0) {
-                val matchingTrain = state.trains.firstOrNull {
+                val matchingTrain = catalog.trains.firstOrNull {
                     it.fromCity.equals(origin, ignoreCase = true) &&
                         it.toCity.equals(city, ignoreCase = true)
                 }
-                val matchingFlight = state.flights.firstOrNull {
+                val matchingFlight = catalog.flights.firstOrNull {
                     it.fromCity.equals(origin, ignoreCase = true) &&
                         it.toCity.equals(city, ignoreCase = true)
                 }
@@ -354,6 +380,7 @@ class AiPlannerViewModel(
     }
 
     fun backToWizard() {
+        userOpenedWizard = true
         planResponse.value = null
         originalAiPlan.value = null
         isPlanCustomized.value = false
@@ -515,6 +542,22 @@ class AiPlannerViewModel(
         latestBookedLeg.value = null
     }
 
+    fun advanceBookedLegStage(booking: BookingRecord) {
+        viewModelScope.launch {
+            aiPlannerRepository.advanceBookingStage(booking).onSuccess { updated ->
+                latestBookedLeg.value = updated
+            }
+        }
+    }
+
+    fun cancelBookedLeg(bookingId: String) {
+        viewModelScope.launch {
+            aiPlannerRepository.cancelBooking(bookingId).onSuccess {
+                latestBookedLeg.value = null
+            }
+        }
+    }
+
     fun saveCompleteYatra() {
         val plan = planResponse.value ?: return
         val current = inputState.value
@@ -538,15 +581,7 @@ class AiPlannerViewModel(
                 plan = plan
             ).fold(
                 onSuccess = {
-                    val allKeys = buildSet {
-                        plan.days.forEach { d ->
-                            d.legs.forEachIndexed { idx, _ ->
-                                add("d${d.dayNumber}_$idx")
-                            }
-                        }
-                    }
-                    bookedLegKeys.value = allKeys
-                    savedTripMessage.value = "Complete Yatra & QR passes saved to My Trips!"
+                    savedTripMessage.value = "Trip plan saved! Use 'Add All to Cart & Checkout' to book & pay."
                 },
                 onFailure = { err ->
                     errorMessage.value = err.localizedMessage ?: "Failed to save Yatra."
@@ -554,6 +589,27 @@ class AiPlannerViewModel(
             )
             isSavingTrip.value = false
         }
+    }
+
+    fun buildCartItemsForCurrentPlan(): Pair<String, List<com.yatrasetu.app.domain.model.BookingCartItem>> {
+        val plan = planResponse.value ?: return "" to emptyList()
+        val current = inputState.value
+        val trimmedOrigin = current.originCity.trim().ifBlank { "Visakhapatnam" }
+        val tripKey = "YATRA-${kotlin.math.abs((uid + trimmedOrigin + plan.recommendedDates).hashCode()) % 900_000 + 100_000}"
+        val request = LambdaPlanRequest(
+            originCity = trimmedOrigin,
+            originCoords = ORIGIN_COORDS[trimmedOrigin],
+            templeIds = current.selectedTempleIds,
+            adults = current.adults,
+            hasSeniors = current.hasSeniors,
+            maxBudgetInr = current.maxBudgetInr
+        )
+        return tripKey to aiPlannerRepository.buildCartItemsFromPlan(
+            uid = uid,
+            tripId = tripKey,
+            request = request,
+            plan = plan
+        )
     }
 
     private data class CatalogBundle(

@@ -1,11 +1,14 @@
 package com.yatrasetu.app.ui.navigation
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -18,7 +21,12 @@ import androidx.navigation.navArgument
 import com.yatrasetu.app.data.repository.UserSession
 import com.yatrasetu.app.di.AppContainer
 import com.yatrasetu.app.domain.model.AppLanguage
+import com.yatrasetu.app.domain.model.BookingCartItem
 import com.yatrasetu.app.domain.model.ServiceType
+import com.yatrasetu.app.ui.checkout.CheckoutCartScreen
+import com.yatrasetu.app.ui.checkout.CheckoutViewModel
+import com.yatrasetu.app.ui.community.CommunityScreen
+import com.yatrasetu.app.ui.community.CommunityViewModel
 import com.yatrasetu.app.ui.components.FloatingPillBottomBar
 import com.yatrasetu.app.ui.components.TopLevelTab
 import com.yatrasetu.app.ui.explore.ExploreScreen
@@ -37,7 +45,6 @@ import com.yatrasetu.app.ui.services.ServicesHubScreen
 import com.yatrasetu.app.ui.services.ServicesViewModel
 import com.yatrasetu.app.ui.services.StayBookingScreen
 import com.yatrasetu.app.ui.services.TrainBookingScreen
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
 import com.yatrasetu.app.ui.trips.MyTripsScreen
 import com.yatrasetu.app.ui.trips.MyTripsViewModel
 
@@ -46,8 +53,10 @@ object YatraRoutes {
     const val SERVICES = "services"
     const val AI_YATRA = "ai_yatra"
     const val MY_TRIPS = "my_trips"
+    const val COMMUNITY = "community"
     const val TEMPLE_DETAIL = "temple_detail/{templeId}"
     const val SERVICE_BOOKING = "service_booking/{serviceCode}?templeId={templeId}"
+    const val CHECKOUT_CART = "checkout_cart"
     const val PROFILE = "profile"
 
     fun templeDetail(templeId: String) = "temple_detail/$templeId"
@@ -62,14 +71,20 @@ fun YatraMainShell(
     language: AppLanguage,
     onSignOut: () -> Unit
 ) {
+    val context = LocalContext.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
     val exploreViewModel: ExploreViewModel = viewModel(
+        key = "explore_${userSession.uid}",
         factory = ExploreViewModel.Factory(
+            uid = userSession.uid,
+            userName = userSession.name,
             catalogRepository = appContainer.catalogRepository,
-            firestoreSeeder = appContainer.firestoreSeeder
+            bookingRepository = appContainer.bookingRepository,
+            firestoreSeeder = appContainer.firestoreSeeder,
+            preferencesManager = appContainer.preferencesManager
         )
     )
     val exploreState by exploreViewModel.uiState.collectAsStateWithLifecycle()
@@ -100,10 +115,22 @@ fun YatraMainShell(
         key = "trips_${userSession.uid}",
         factory = MyTripsViewModel.Factory(
             uid = userSession.uid,
-            bookingRepository = appContainer.bookingRepository
+            bookingRepository = appContainer.bookingRepository,
+            catalogRepository = appContainer.catalogRepository
         )
     )
     val myTripsState by myTripsViewModel.uiState.collectAsStateWithLifecycle()
+
+    val communityViewModel: CommunityViewModel = viewModel(
+        key = "community_${userSession.uid}",
+        factory = CommunityViewModel.Factory(
+            uid = userSession.uid,
+            userName = userSession.name,
+            communityRepository = appContainer.communityRepository,
+            catalogRepository = appContainer.catalogRepository
+        )
+    )
+    val communityState by communityViewModel.uiState.collectAsStateWithLifecycle()
 
     val profileViewModel: ProfileViewModel = viewModel(
         key = "profile_${userSession.uid}",
@@ -111,11 +138,24 @@ fun YatraMainShell(
             uid = userSession.uid,
             authRepository = appContainer.authRepository,
             catalogRepository = appContainer.catalogRepository,
+            bookingRepository = appContainer.bookingRepository,
+            communityRepository = appContainer.communityRepository,
             firestoreSeeder = appContainer.firestoreSeeder,
             preferencesManager = appContainer.preferencesManager
         )
     )
     val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
+
+    val checkoutViewModel: CheckoutViewModel = viewModel(
+        key = "checkout_${userSession.uid}",
+        factory = CheckoutViewModel.Factory(
+            uid = userSession.uid,
+            userSession = userSession,
+            cartRepository = appContainer.cartRepository,
+            bookingRepository = appContainer.bookingRepository
+        )
+    )
+    val checkoutState by checkoutViewModel.uiState.collectAsStateWithLifecycle()
 
     val showBottomBar = currentRoute in TopLevelTab.entries.map { it.route }
 
@@ -129,8 +169,58 @@ fun YatraMainShell(
         }
     }
 
+    val openCartCheckout: () -> Unit = {
+        checkoutViewModel.openCartCheckout()
+        navController.navigate(YatraRoutes.CHECKOUT_CART)
+    }
+
+    val toCartItem: (
+        templeId: String,
+        serviceType: ServiceType,
+        title: String,
+        subtitle: String,
+        travelDate: String,
+        slotTime: String,
+        devoteeCount: Int,
+        hasSeniors: Boolean,
+        amountInr: Int
+    ) -> BookingCartItem = { tid, svc, title, sub, dt, slot, pax, sen, amt ->
+        val safePax = pax.coerceAtLeast(1)
+        BookingCartItem(
+            uid = userSession.uid,
+            templeId = tid,
+            serviceType = svc.code,
+            title = title,
+            subtitle = sub,
+            travelDate = dt,
+            slotTime = slot,
+            quantity = safePax,
+            hasSeniors = sen,
+            unitPriceInr = (amt / safePax).coerceAtLeast(0),
+            totalPriceInr = amt.coerceAtLeast(0)
+        )
+    }
+
+    val startServiceCheckout: (
+        String, ServiceType, String, String, String, String, Int, Boolean, Int
+    ) -> Unit = { tid, svc, title, sub, dt, slot, pax, sen, amt ->
+        val item = toCartItem(tid, svc, title, sub, dt, slot, pax, sen, amt)
+        checkoutViewModel.startDirectBookingFlow(item) {
+            navController.navigate(YatraRoutes.CHECKOUT_CART)
+        }
+    }
+
+    val addServiceToCart: (
+        String, ServiceType, String, String, String, String, Int, Boolean, Int
+    ) -> Unit = { tid, svc, title, sub, dt, slot, pax, sen, amt ->
+        val item = toCartItem(tid, svc, title, sub, dt, slot, pax, sen, amt)
+        checkoutViewModel.addItemToCart(item) {
+            Toast.makeText(context, "Added ${svc.label} to Booking Cart", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Scaffold(
-        containerColor = WarmSandstoneIvory,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (showBottomBar) {
@@ -141,11 +231,10 @@ fun YatraMainShell(
             }
         }
     ) { innerPadding ->
-        val topInset = innerPadding.calculateTopPadding()
         NavHost(
             navController = navController,
             startDestination = YatraRoutes.EXPLORE,
-            modifier = Modifier.padding(top = topInset)
+            modifier = Modifier.padding(innerPadding)
         ) {
             composable(YatraRoutes.EXPLORE) {
                 ExploreScreen(
@@ -155,7 +244,6 @@ fun YatraMainShell(
                     onSearchQueryChange = exploreViewModel::onSearchQueryChange,
                     onSelectFilter = exploreViewModel::onSelectFilter,
                     onInitializeCatalog = exploreViewModel::initializeCatalog,
-                    onOpenProfile = { navController.navigate(YatraRoutes.PROFILE) },
                     onOpenAiPlanner = { presetIds ->
                         if (presetIds.isNotEmpty()) {
                             aiPlannerViewModel.preselectTemples(presetIds)
@@ -165,9 +253,37 @@ fun YatraMainShell(
                     onOpenService = { serviceType ->
                         navController.navigate(YatraRoutes.serviceBooking(serviceType))
                     },
+                    onOpenAllServicesHub = {
+                        navController.navigate(YatraRoutes.SERVICES)
+                    },
+                    onOpenMyBookings = {
+                        navigateToTopLevel(YatraRoutes.MY_TRIPS)
+                    },
                     onOpenTempleDetail = { templeId ->
                         navController.navigate(YatraRoutes.templeDetail(templeId))
-                    }
+                    },
+                    onBookGuide = { guide, date ->
+                        val item = toCartItem(
+                            guide.templeId,
+                            ServiceType.DARSHAN,
+                            "Guide · ${guide.name}",
+                            "${guide.city} · ${guide.languages.joinToString(", ")} · ${guide.specialty}",
+                            date.ifBlank { "Tomorrow" },
+                            "08:00 AM – 12:00 PM",
+                            1,
+                            false,
+                            guide.feeInr
+                        )
+                        checkoutViewModel.startDirectBookingFlow(item) {
+                            navController.navigate(YatraRoutes.CHECKOUT_CART)
+                        }
+                    },
+                    onAdvanceTicketStage = exploreViewModel::advanceTicketStage,
+                    onCancelTicket = exploreViewModel::cancelTicket,
+                    onOpenTicketDialog = exploreViewModel::openTicketDialog,
+                    onDismissTicketDialog = exploreViewModel::dismissTicketDialog,
+                    cartCount = checkoutState.cartCount,
+                    onOpenCart = openCartCheckout
                 )
             }
 
@@ -200,8 +316,14 @@ fun YatraMainShell(
             composable(YatraRoutes.SERVICES) {
                 ServicesHubScreen(
                     uiState = servicesState,
+                    cartCount = checkoutState.cartCount,
+                    onBack = { navController.popBackStack() },
+                    onOpenCart = openCartCheckout,
                     onSelectService = { serviceType ->
                         navController.navigate(YatraRoutes.serviceBooking(serviceType))
+                    },
+                    onOpenTripPlanner = {
+                        navigateToTopLevel(YatraRoutes.AI_YATRA)
                     }
                 )
             }
@@ -220,56 +342,116 @@ fun YatraMainShell(
                 val templeId = entry.arguments?.getString("templeId").orEmpty()
                 val service = ServiceType.fromCode(serviceCode)
 
-                val navigateToTrips: () -> Unit = {
-                    navigateToTopLevel(YatraRoutes.MY_TRIPS)
-                }
-
                 when (service) {
                     ServiceType.DARSHAN -> DarshanBookingScreen(
                         uiState = servicesState,
                         initialTempleId = templeId,
+                        cartCount = checkoutState.cartCount,
+                        onOpenCart = openCartCheckout,
+                        onTempleSelected = servicesViewModel::selectDarshanTemple,
+                        onSeedStarterSlotsIfEmpty = servicesViewModel::seedStarterSlotsIfEmpty,
                         onBack = { navController.popBackStack() },
-                        onSubmitBooking = servicesViewModel::submitBooking,
-                        onDismissConfirmation = servicesViewModel::clearConfirmedBooking,
-                        onGoToTrips = navigateToTrips
+                        onSubmitDarshanWithSlot = { tid, title, sub, dt, slotId, slotLabel, slotTiming, pax, sen, amt ->
+                            val item = toCartItem(tid, ServiceType.DARSHAN, title, sub, dt, slotTiming, pax, sen, amt)
+                                .copy(
+                                    serviceDetails = mapOf(
+                                        "slotId" to slotId,
+                                        "slotLabel" to slotLabel,
+                                        "Queue" to if (sen) "Senior Priority Queue" else "Special Entry"
+                                    )
+                                )
+                            checkoutViewModel.startDirectBookingFlow(item) {
+                                navController.navigate(YatraRoutes.CHECKOUT_CART)
+                            }
+                        },
+                        onAddDarshanToCartWithSlot = { tid, title, sub, dt, slotId, slotLabel, slotTiming, pax, sen, amt ->
+                            val item = toCartItem(tid, ServiceType.DARSHAN, title, sub, dt, slotTiming, pax, sen, amt)
+                                .copy(
+                                    serviceDetails = mapOf(
+                                        "slotId" to slotId,
+                                        "slotLabel" to slotLabel,
+                                        "Queue" to if (sen) "Senior Priority Queue" else "Special Entry"
+                                    )
+                                )
+                            checkoutViewModel.addItemToCart(item) {
+                                Toast.makeText(context, "Added Darshan ($slotLabel) to Cart", Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     )
                     ServiceType.TRAIN -> TrainBookingScreen(
                         uiState = servicesState,
+                        cartCount = checkoutState.cartCount,
+                        onOpenCart = openCartCheckout,
                         onBack = { navController.popBackStack() },
-                        onSubmitBooking = servicesViewModel::submitBooking,
-                        onDismissConfirmation = servicesViewModel::clearConfirmedBooking,
-                        onGoToTrips = navigateToTrips
+                        onSubmitBooking = startServiceCheckout,
+                        onAddToCart = addServiceToCart
                     )
                     ServiceType.STAY -> StayBookingScreen(
                         uiState = servicesState,
                         initialTempleId = templeId,
+                        cartCount = checkoutState.cartCount,
+                        onOpenCart = openCartCheckout,
                         onBack = { navController.popBackStack() },
-                        onSubmitBooking = servicesViewModel::submitBooking,
-                        onDismissConfirmation = servicesViewModel::clearConfirmedBooking,
-                        onGoToTrips = navigateToTrips
+                        onSubmitBooking = startServiceCheckout,
+                        onAddToCart = addServiceToCart
                     )
                     ServiceType.CAB -> CabBookingScreen(
                         uiState = servicesState,
+                        cartCount = checkoutState.cartCount,
+                        onOpenCart = openCartCheckout,
                         onBack = { navController.popBackStack() },
-                        onSubmitBooking = servicesViewModel::submitBooking,
-                        onDismissConfirmation = servicesViewModel::clearConfirmedBooking,
-                        onGoToTrips = navigateToTrips
+                        onSubmitBooking = startServiceCheckout,
+                        onAddToCart = addServiceToCart
                     )
                     ServiceType.BUS -> BusBookingScreen(
                         uiState = servicesState,
+                        cartCount = checkoutState.cartCount,
+                        onOpenCart = openCartCheckout,
                         onBack = { navController.popBackStack() },
-                        onSubmitBooking = servicesViewModel::submitBooking,
-                        onDismissConfirmation = servicesViewModel::clearConfirmedBooking,
-                        onGoToTrips = navigateToTrips
+                        onSubmitBooking = startServiceCheckout,
+                        onAddToCart = addServiceToCart
                     )
                     ServiceType.FLIGHT -> FlightBookingScreen(
                         uiState = servicesState,
+                        cartCount = checkoutState.cartCount,
+                        onOpenCart = openCartCheckout,
                         onBack = { navController.popBackStack() },
-                        onSubmitBooking = servicesViewModel::submitBooking,
-                        onDismissConfirmation = servicesViewModel::clearConfirmedBooking,
-                        onGoToTrips = navigateToTrips
+                        onSubmitBooking = startServiceCheckout,
+                        onAddToCart = addServiceToCart
                     )
                 }
+            }
+
+            composable(YatraRoutes.CHECKOUT_CART) {
+                CheckoutCartScreen(
+                    uiState = checkoutState,
+                    onBack = { navController.popBackStack() },
+                    onNavigateStep = checkoutViewModel::backToStep,
+                    onRemoveCartItem = checkoutViewModel::removeCartItem,
+                    onClearCart = checkoutViewModel::clearCart,
+                    onProceedToDetails = checkoutViewModel::proceedToDetailsStep,
+                    onUpdatePhone = checkoutViewModel::updateContactPhone,
+                    onUpdateEmail = checkoutViewModel::updateContactEmail,
+                    onUpdateTraveler = checkoutViewModel::updateTraveler,
+                    onAddTraveler = checkoutViewModel::addTraveler,
+                    onRemoveTraveler = checkoutViewModel::removeTraveler,
+                    onUpdateServiceMeta = checkoutViewModel::updateServiceMetadata,
+                    onSelectUpiApp = checkoutViewModel::selectUpiApp,
+                    onUpdateVpaSuffix = checkoutViewModel::updateVpaSuffix,
+                    onStartPaymentTimer = checkoutViewModel::createCheckoutSessionAndStartTimer,
+                    onUpiAppRedirected = checkoutViewModel::onUpiAppRedirected,
+                    onUpiResultReceived = checkoutViewModel::handleUpiPaymentResult,
+                    onPaymentLaunchBlocked = checkoutViewModel::reportPaymentLaunchBlocked,
+                    onRestartExpiredTimer = checkoutViewModel::restartExpiredSession,
+                    onOpenPassDialog = {},
+                    onGoToBookings = {
+                        navController.popBackStack(YatraRoutes.EXPLORE, inclusive = false)
+                        navigateToTopLevel(YatraRoutes.MY_TRIPS)
+                    },
+                    onBrowseServices = {
+                        navController.navigate(YatraRoutes.SERVICES)
+                    }
+                )
             }
 
             composable(YatraRoutes.AI_YATRA) {
@@ -292,19 +474,44 @@ fun YatraMainShell(
                     SmartItineraryScreen(
                         plan = activePlan,
                         uiState = plannerState,
+                        cartCount = checkoutState.cartCount,
+                        onOpenCart = openCartCheckout,
                         onEditInputs = aiPlannerViewModel::backToWizard,
                         onResetToOriginal = aiPlannerViewModel::resetPlanToOriginal,
+                        onOptimizeWithAi = aiPlannerViewModel::generatePlan,
                         onMoveLegWithinDay = aiPlannerViewModel::moveLegWithinDay,
                         onMoveLegToDay = aiPlannerViewModel::moveLegToDay,
-                        onMoveDay = aiPlannerViewModel::moveDay,
                         onUpdateLeg = aiPlannerViewModel::updateLeg,
                         onAddLegToDay = aiPlannerViewModel::addLegToDay,
                         onRemoveLeg = aiPlannerViewModel::removeLeg,
                         onAddDay = { aiPlannerViewModel.addDay() },
                         onUpdateTripDates = aiPlannerViewModel::updateTripDates,
                         onUpdateDayTitle = aiPlannerViewModel::updateDayTitle,
-                        onBookSingleLeg = aiPlannerViewModel::bookSingleLeg,
-                        onDismissBookedLegDialog = aiPlannerViewModel::dismissBookedLegDialog,
+                        onBookSingleLeg = { _, travelDate, leg ->
+                            val legSvc = ServiceType.fromCode(leg.legType)
+                            val item = toCartItem(
+                                leg.inventoryDocId.orEmpty(),
+                                legSvc,
+                                leg.title,
+                                leg.subtitle,
+                                travelDate.ifBlank { activePlan.recommendedDates },
+                                leg.durationMins?.let { "${it}m leg" } ?: "Scheduled",
+                                plannerState.input.adults,
+                                plannerState.input.hasSeniors,
+                                leg.costInr
+                            )
+                            checkoutViewModel.startDirectBookingFlow(item) {
+                                navController.navigate(YatraRoutes.CHECKOUT_CART)
+                            }
+                        },
+                        onAddTripToCartAndCheckout = {
+                            val (tripKey, items) = aiPlannerViewModel.buildCartItemsForCurrentPlan()
+                            if (items.isNotEmpty()) {
+                                checkoutViewModel.addTripItemsToCartAndOpen(items, tripKey) {
+                                    navController.navigate(YatraRoutes.CHECKOUT_CART)
+                                }
+                            }
+                        },
                         onSaveCompleteYatra = aiPlannerViewModel::saveCompleteYatra,
                         onViewMyTrips = { navigateToTopLevel(YatraRoutes.MY_TRIPS) }
                     )
@@ -314,12 +521,41 @@ fun YatraMainShell(
             composable(YatraRoutes.MY_TRIPS) {
                 MyTripsScreen(
                     uiState = myTripsState,
-                    onSelectFilter = myTripsViewModel::selectFilter,
+                    cartCount = checkoutState.cartCount,
+                    onSelectCategory = myTripsViewModel::selectCategory,
+                    onSelectStatusFilter = myTripsViewModel::selectStatusFilter,
                     onOpenPassDialog = myTripsViewModel::openPassDialog,
                     onDismissPassDialog = myTripsViewModel::dismissPassDialog,
+                    onAdvanceBookingStage = myTripsViewModel::advanceBookingStage,
                     onCancelBooking = myTripsViewModel::cancelBooking,
-                    onOpenServices = { navigateToTopLevel(YatraRoutes.SERVICES) },
-                    onOpenAiPlanner = { navigateToTopLevel(YatraRoutes.AI_YATRA) }
+                    onPayPendingBooking = { pendingBooking ->
+                        checkoutViewModel.resumePendingPayment(pendingBooking) {
+                            navController.navigate(YatraRoutes.CHECKOUT_CART)
+                        }
+                    },
+                    onOpenCart = openCartCheckout,
+                    onOpenService = { serviceType ->
+                        navController.navigate(YatraRoutes.serviceBooking(serviceType))
+                    },
+                    onOpenAllServices = {
+                        navController.navigate(YatraRoutes.SERVICES)
+                    },
+                    onOpenTripPlanner = {
+                        navigateToTopLevel(YatraRoutes.AI_YATRA)
+                    }
+                )
+            }
+
+            composable(YatraRoutes.COMMUNITY) {
+                CommunityScreen(
+                    uiState = communityState,
+                    currentUid = userSession.uid,
+                    userName = userSession.name,
+                    onSearchQueryChange = communityViewModel::onSearchQueryChange,
+                    onSortChange = communityViewModel::onSortChange,
+                    onCreatePost = communityViewModel::createPost,
+                    onToggleLike = communityViewModel::toggleLike,
+                    onAddComment = communityViewModel::addComment
                 )
             }
 
@@ -327,13 +563,21 @@ fun YatraMainShell(
                 ProfileSheet(
                     userSession = userSession,
                     uiState = profileState,
-                    onBack = { navController.popBackStack() },
+                    onSetDarkMode = profileViewModel::setDarkMode,
+                    onSetNotifications = profileViewModel::setNotificationsEnabled,
+                    onSetAccessibility = profileViewModel::setAccessibilityLargeText,
+                    onSelectLanguage = profileViewModel::setLanguage,
+                    onUpdatePersonalInfo = profileViewModel::updatePersonalInfo,
+                    onUpdateVerifiedId = profileViewModel::updateVerifiedId,
                     onAddCoTraveler = profileViewModel::addCoTraveler,
                     onRemoveCoTraveler = profileViewModel::removeCoTraveler,
                     onSaveLambdaUrl = profileViewModel::saveLambdaEndpointUrl,
                     onResetLambdaUrl = profileViewModel::resetLambdaEndpointUrl,
                     onSeedFirestore = profileViewModel::seedOrResetFirestore,
                     onSimulateCrowd = profileViewModel::simulateCrowd,
+                    onSendFeedback = profileViewModel::sendFeedback,
+                    onClearFeedback = profileViewModel::clearFeedback,
+                    onOpenTripPlanner = { navigateToTopLevel(YatraRoutes.AI_YATRA) },
                     onSignOut = onSignOut
                 )
             }

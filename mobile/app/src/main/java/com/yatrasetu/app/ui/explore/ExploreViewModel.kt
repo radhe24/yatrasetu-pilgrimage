@@ -3,22 +3,29 @@ package com.yatrasetu.app.ui.explore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.yatrasetu.app.data.local.PreferencesManager
+import com.yatrasetu.app.data.repository.BookingRepository
 import com.yatrasetu.app.data.repository.CatalogRepository
 import com.yatrasetu.app.data.seed.FirestoreSeeder
+import com.yatrasetu.app.domain.model.BookingRecord
 import com.yatrasetu.app.domain.model.CircuitPreset
+import com.yatrasetu.app.domain.model.CrowdAlertItem
 import com.yatrasetu.app.domain.model.LiveCrowd
+import com.yatrasetu.app.domain.model.PilgrimGuide
+import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.Stay
 import com.yatrasetu.app.domain.model.Temple
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class ExploreFilter(val label: String) {
     ALL("All Shrines"),
-    QUIET("Quiet Now"),
+    QUIET("Low Crowd"),
     FREE_DARSHAN("Free Darshan"),
     SOUTH("South India"),
     NORTH("North India")
@@ -27,8 +34,13 @@ enum class ExploreFilter(val label: String) {
 data class ExploreUiState(
     val temples: List<Temple> = emptyList(),
     val filteredTemples: List<Temple> = emptyList(),
+    val popularTemples: List<Temple> = emptyList(),
     val liveCrowdMap: Map<String, LiveCrowd> = emptyMap(),
     val allStays: List<Stay> = emptyList(),
+    val guides: List<PilgrimGuide> = emptyList(),
+    val liveAlerts: List<CrowdAlertItem> = emptyList(),
+    val activeTickets: List<BookingRecord> = emptyList(),
+    val activeTicketForDialog: BookingRecord? = null,
     val searchQuery: String = "",
     val selectedFilter: ExploreFilter = ExploreFilter.ALL,
     val isSeeding: Boolean = false,
@@ -50,16 +62,6 @@ private val defaultCircuits = listOf(
         imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Tirumala_Venkateswara_temple_entrance_09062015.JPG/960px-Tirumala_Venkateswara_temple_entrance_09062015.JPG"
     ),
     CircuitPreset(
-        id = "coastal_andhra",
-        title = "Coastal Andhra Devotion Trail",
-        subtitle = "Simhachalam · Annavaram · Bhadrachalam",
-        durationDays = 3,
-        startingInr = 3900,
-        templeIds = listOf("simhachalam", "annavaram", "bhadrachalam"),
-        badge = "SENIOR FRIENDLY",
-        imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7f/Sri_Varaha_Lakshmi_Narasimha_temple%2C_Simhachalam.jpg/960px-Sri_Varaha_Lakshmi_Narasimha_temple%2C_Simhachalam.jpg"
-    ),
-    CircuitPreset(
         id = "kashi_ayodhya",
         title = "Kashi & Ayodhya Ram–Shiva Corridor",
         subtitle = "Varanasi · Ayodhya Dham",
@@ -68,38 +70,61 @@ private val defaultCircuits = listOf(
         templeIds = listOf("kashi", "ayodhya"),
         badge = "SACRED CORRIDOR",
         imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Shri_Kashi_Vishwanath_Temple.jpg/960px-Shri_Kashi_Vishwanath_Temple.jpg"
-    ),
-    CircuitPreset(
-        id = "madurai_rameswaram",
-        title = "Madurai & Rameswaram Jyotirlinga Trail",
-        subtitle = "Madurai · Rameswaram Island",
-        durationDays = 3,
-        startingInr = 5200,
-        templeIds = listOf("madurai", "rameswaram"),
-        badge = "CHAR DHAM SOUTH",
-        imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Madurai_Meenakshi_Amman_Temple.jpg/960px-Madurai_Meenakshi_Amman_Temple.jpg"
     )
 )
 
 class ExploreViewModel(
+    private val uid: String,
+    private val userName: String,
     private val catalogRepository: CatalogRepository,
-    private val firestoreSeeder: FirestoreSeeder
+    private val bookingRepository: BookingRepository,
+    private val firestoreSeeder: FirestoreSeeder,
+    private val preferencesManager: PreferencesManager
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
     private val selectedFilter = MutableStateFlow(ExploreFilter.ALL)
     private val isSeeding = MutableStateFlow(false)
     private val seedMessage = MutableStateFlow<String?>(null)
+    private val selectedTicketIdForDialog = MutableStateFlow<String?>(null)
+
+    init {
+        viewModelScope.launch {
+            val alreadySeeded = preferencesManager.hasAutoSeededOnce.first()
+            if (!alreadySeeded) {
+                firestoreSeeder.seedAll().onSuccess {
+                    preferencesManager.markAutoSeededOnce()
+                }
+            } else {
+                // Ensure every temple has default DB time_slots if newly added or unseeded, without overwriting admin slots
+                catalogRepository.ensureAllTempleSlotsSeeded(FirestoreSeeder.temples)
+            }
+        }
+    }
 
     val uiState: StateFlow<ExploreUiState> = combine(
-        catalogRepository.observeTemples(),
-        catalogRepository.observeLiveCrowdMap(),
-        catalogRepository.observeStays(),
+        combine(
+            catalogRepository.observeTemples(),
+            catalogRepository.observeLiveCrowdMap(),
+            catalogRepository.observeStays(),
+            catalogRepository.observeGuides()
+        ) { t, c, s, g -> CatalogHomeBundle(t, c, s, g) },
+        bookingRepository.observeUserBookings(uid),
         combine(searchQuery, selectedFilter) { q, f -> q to f },
-        combine(isSeeding, seedMessage) { s, m -> s to m }
-    ) { temples, crowdMap, stays, (query, filter), (seeding, message) ->
+        combine(isSeeding, seedMessage, selectedTicketIdForDialog) { s, m, tid -> Triple(s, m, tid) }
+    ) { catalog, allBookings, (query, filter), (seeding, message, dialogTicketId) ->
         val trimmed = query.trim()
-        val filtered = temples.filter { temple ->
+        val orderedPopular = catalog.temples.sortedBy { t ->
+            when (t.id) {
+                "tirupati" -> 0
+                "golden_temple" -> 1
+                "vaishno_devi" -> 2
+                "kashi" -> 3
+                "ayodhya" -> 4
+                else -> 10
+            }
+        }
+        val filtered = orderedPopular.filter { temple ->
             val matchesQuery = trimmed.isEmpty() ||
                 temple.name.contains(trimmed, ignoreCase = true) ||
                 temple.city.contains(trimmed, ignoreCase = true) ||
@@ -108,18 +133,50 @@ class ExploreViewModel(
 
             val matchesFilter = when (filter) {
                 ExploreFilter.ALL -> true
-                ExploreFilter.QUIET -> crowdMap[temple.id]?.status.equals("LOW", ignoreCase = true)
+                ExploreFilter.QUIET -> catalog.crowdMap[temple.id]?.status.equals("LOW", ignoreCase = true)
                 ExploreFilter.FREE_DARSHAN -> temple.specialDarshanInr == 0
                 ExploreFilter.SOUTH -> temple.state in SouthStates
                 ExploreFilter.NORTH -> temple.state !in SouthStates
             }
             matchesQuery && matchesFilter
         }
+
+        val alerts = orderedPopular.mapNotNull { temple ->
+            val crowd = catalog.crowdMap[temple.id] ?: return@mapNotNull null
+            when (crowd.status.uppercase()) {
+                "HEAVY" -> CrowdAlertItem(
+                    id = "alert_${temple.id}",
+                    templeName = temple.name,
+                    severity = "Critical",
+                    message = "High crowd surge (${crowd.occupancyPercent}% capacity, ~${crowd.waitMins}m wait). Consider off-peak slot.",
+                    timestamp = crowd.updatedAt
+                )
+                "MODERATE" -> CrowdAlertItem(
+                    id = "alert_${temple.id}",
+                    templeName = temple.name,
+                    severity = "Warning",
+                    message = "Moderate queue flow (~${crowd.waitMins}m wait). Online QR pass recommended.",
+                    timestamp = crowd.updatedAt
+                )
+                else -> null
+            }
+        }
+
+        val activeTickets = allBookings.filter { it.isLiveActive && it.isQrUnlocked }
+        val activeDialog = dialogTicketId?.let { id ->
+            allBookings.firstOrNull { it.bookingId == id }
+        }
+
         ExploreUiState(
-            temples = temples,
+            temples = orderedPopular,
             filteredTemples = filtered,
-            liveCrowdMap = crowdMap,
-            allStays = stays,
+            popularTemples = if (trimmed.isEmpty()) orderedPopular else filtered,
+            liveCrowdMap = catalog.crowdMap,
+            allStays = catalog.stays,
+            guides = catalog.guides,
+            liveAlerts = alerts,
+            activeTickets = activeTickets,
+            activeTicketForDialog = activeDialog,
             searchQuery = query,
             selectedFilter = filter,
             isSeeding = seeding,
@@ -135,6 +192,49 @@ class ExploreViewModel(
         selectedFilter.value = filter
     }
 
+    fun bookGuide(guide: PilgrimGuide, travelDate: String) {
+        viewModelScope.launch {
+            bookingRepository.createBooking(
+                uid = uid,
+                userName = userName,
+                templeId = guide.templeId,
+                serviceType = ServiceType.DARSHAN,
+                title = "Guide · ${guide.name}",
+                subtitle = "${guide.city} · ${guide.languages.joinToString(", ")} · ${guide.specialty}",
+                travelDate = travelDate.ifBlank { "Tomorrow" },
+                slotTime = "08:00 AM – 12:00 PM",
+                devoteeCount = 1,
+                hasSeniors = false,
+                amountInr = guide.feeInr
+            ).onSuccess { record ->
+                selectedTicketIdForDialog.value = record.bookingId
+            }
+        }
+    }
+
+    fun openTicketDialog(booking: BookingRecord) {
+        selectedTicketIdForDialog.value = booking.bookingId
+    }
+
+    fun dismissTicketDialog() {
+        selectedTicketIdForDialog.value = null
+    }
+
+    fun advanceTicketStage(booking: BookingRecord) {
+        viewModelScope.launch {
+            bookingRepository.advanceBookingStage(booking)
+        }
+    }
+
+    fun cancelTicket(bookingId: String) {
+        viewModelScope.launch {
+            bookingRepository.cancelBooking(bookingId)
+            if (selectedTicketIdForDialog.value == bookingId) {
+                selectedTicketIdForDialog.value = null
+            }
+        }
+    }
+
     fun initializeCatalog() {
         if (isSeeding.value) return
         viewModelScope.launch {
@@ -142,23 +242,41 @@ class ExploreViewModel(
             seedMessage.value = null
             firestoreSeeder.seedAll().fold(
                 onSuccess = { count ->
-                    seedMessage.value = "Initialized $count Firestore catalog & crowd docs."
+                    seedMessage.value = "Synced $count live Firestore documents."
                 },
                 onFailure = { err ->
-                    seedMessage.value = err.localizedMessage ?: "Failed to initialize Firestore catalog."
+                    seedMessage.value = err.localizedMessage ?: "Failed to sync Firestore catalog."
                 }
             )
             isSeeding.value = false
         }
     }
 
+    private data class CatalogHomeBundle(
+        val temples: List<Temple>,
+        val crowdMap: Map<String, LiveCrowd>,
+        val stays: List<Stay>,
+        val guides: List<PilgrimGuide>
+    )
+
     class Factory(
+        private val uid: String,
+        private val userName: String,
         private val catalogRepository: CatalogRepository,
-        private val firestoreSeeder: FirestoreSeeder
+        private val bookingRepository: BookingRepository,
+        private val firestoreSeeder: FirestoreSeeder,
+        private val preferencesManager: PreferencesManager
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ExploreViewModel(catalogRepository, firestoreSeeder) as T
+            return ExploreViewModel(
+                uid = uid,
+                userName = userName,
+                catalogRepository = catalogRepository,
+                bookingRepository = bookingRepository,
+                firestoreSeeder = firestoreSeeder,
+                preferencesManager = preferencesManager
+            ) as T
         }
     }
 }

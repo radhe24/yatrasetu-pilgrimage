@@ -13,11 +13,14 @@ import com.yatrasetu.app.domain.model.LiveCrowd
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.Stay
 import com.yatrasetu.app.domain.model.Temple
+import com.yatrasetu.app.domain.model.TempleTimeSlot
 import com.yatrasetu.app.domain.model.Train
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -37,21 +40,29 @@ data class ServicesUiState(
     val flights: List<Flight> = emptyList(),
     val stays: List<Stay> = emptyList(),
     val cabPricing: CabPricingConfig = CabPricingConfig(),
+    val selectedDarshanTempleId: String = "",
+    val darshanTimeSlots: List<TempleTimeSlot> = emptyList(),
     val isSubmitting: Boolean = false,
     val confirmedBooking: BookingRecord? = null,
     val errorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ServicesViewModel(
     private val uid: String,
     private val userName: String,
-    catalogRepository: CatalogRepository,
+    private val catalogRepository: CatalogRepository,
     private val bookingRepository: BookingRepository
 ) : ViewModel() {
 
     private val isSubmitting = MutableStateFlow(false)
     private val confirmedBooking = MutableStateFlow<BookingRecord?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val selectedDarshanTempleId = MutableStateFlow("")
+
+    private val darshanSlotsFlow = selectedDarshanTempleId.flatMapLatest { templeId ->
+        catalogRepository.observeTempleTimeSlots(templeId)
+    }
 
     private val catalogBundle = combine(
         catalogRepository.observeTemples(),
@@ -67,10 +78,11 @@ class ServicesViewModel(
         catalogBundle,
         catalogRepository.observeStays(),
         catalogRepository.observeCabPricing(),
+        combine(selectedDarshanTempleId, darshanSlotsFlow) { tid, slots -> tid to slots },
         combine(isSubmitting, confirmedBooking, errorMessage) { sub, conf, err ->
             Triple(sub, conf, err)
         }
-    ) { bundle, stays, cabConfig, status ->
+    ) { bundle, stays, cabConfig, (darshanTid, darshanSlots), status ->
         ServicesUiState(
             temples = bundle.temples,
             liveCrowdMap = bundle.crowdMap,
@@ -79,11 +91,27 @@ class ServicesViewModel(
             flights = bundle.flights,
             stays = stays,
             cabPricing = cabConfig,
+            selectedDarshanTempleId = darshanTid,
+            darshanTimeSlots = darshanSlots,
             isSubmitting = status.first,
             confirmedBooking = status.second,
             errorMessage = status.third
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServicesUiState())
+
+    fun selectDarshanTemple(templeId: String) {
+        if (templeId.isNotBlank() && selectedDarshanTempleId.value != templeId) {
+            selectedDarshanTempleId.value = templeId
+            val cap = uiState.value.temples.firstOrNull { it.id == templeId }?.capacity ?: 500
+            seedStarterSlotsIfEmpty(templeId, cap)
+        }
+    }
+
+    fun seedStarterSlotsIfEmpty(templeId: String, capacity: Int) {
+        viewModelScope.launch {
+            catalogRepository.seedStarterTimeSlotsIfEmpty(templeId, capacity)
+        }
+    }
 
     fun submitBooking(
         templeId: String,
@@ -121,6 +149,25 @@ class ServicesViewModel(
                 }
             )
             isSubmitting.value = false
+        }
+    }
+
+    fun advanceConfirmedStage(booking: BookingRecord) {
+        viewModelScope.launch {
+            bookingRepository.advanceBookingStage(booking).onSuccess { updated ->
+                if (confirmedBooking.value?.bookingId == updated.bookingId) {
+                    confirmedBooking.value = updated
+                }
+            }
+        }
+    }
+
+    fun cancelConfirmedBooking(bookingId: String) {
+        viewModelScope.launch {
+            bookingRepository.cancelBooking(bookingId)
+            if (confirmedBooking.value?.bookingId == bookingId) {
+                confirmedBooking.value = null
+            }
         }
     }
 

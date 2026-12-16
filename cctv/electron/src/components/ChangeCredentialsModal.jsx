@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { KeyRound, X } from "lucide-react";
+import { CustomIcon } from "./AppIcons";
 
 export default function ChangeCredentialsModal({
   isOpen,
@@ -52,9 +52,9 @@ export default function ChangeCredentialsModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 text-orange-600">
-              <KeyRound className="h-4 w-4" />
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
+              <CustomIcon name="padlock" className="h-6 w-6" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">Temple Operator Credentials</h2>
@@ -64,9 +64,9 @@ export default function ChangeCredentialsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg px-2 py-1 text-sm font-bold text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
-            <X className="h-4 w-4" />
+            ✕
           </button>
         </div>
 

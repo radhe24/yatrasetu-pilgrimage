@@ -5,9 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.TempleHindu
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -19,9 +17,8 @@ import androidx.compose.ui.unit.dp
 import coil.ImageLoader
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.TerracottaTint
-import com.yatrasetu.app.ui.theme.WarmLimestone
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
 import okhttp3.OkHttpClient
 
 object YatraImageLoader {
@@ -72,12 +69,8 @@ fun TemplePhotoBanner(
         contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
         modifier = modifier,
-        loading = {
-            TempleFallbackBox()
-        },
-        error = {
-            TempleFallbackBox()
-        }
+        loading = { TempleFallbackBox() },
+        error = { TempleFallbackBox() }
     )
 }
 
@@ -89,18 +82,18 @@ private fun TempleFallbackBox() {
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        TerracottaTint,
-                        WarmLimestone
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.surfaceVariant
                     )
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = Icons.Rounded.TempleHindu,
+        PilgrimIcon(
+            imageVector = PilgrimIcons.MandirGopuram,
             contentDescription = null,
-            tint = DeepTempleTerracotta.copy(alpha = 0.55f),
-            modifier = Modifier.size(36.dp)
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+            modifier = Modifier.size(40.dp)
         )
     }
 }

@@ -2,12 +2,12 @@ package com.yatrasetu.app.ui.explore
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,74 +19,67 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bed
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudUpload
-import androidx.compose.material.icons.rounded.DirectionsBus
-import androidx.compose.material.icons.rounded.Flight
-import androidx.compose.material.icons.rounded.LocalTaxi
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.TempleHindu
-import androidx.compose.material.icons.rounded.Train
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.yatrasetu.app.domain.model.AppLanguage
-import com.yatrasetu.app.domain.model.CircuitPreset
+import com.yatrasetu.app.domain.model.BookingRecord
+import com.yatrasetu.app.domain.model.CrowdAlertItem
 import com.yatrasetu.app.domain.model.LiveCrowd
+import com.yatrasetu.app.domain.model.PilgrimGuide
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.Temple
-import com.yatrasetu.app.ui.components.BentoServiceTile
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
+import com.yatrasetu.app.ui.components.RapidoActiveTicketCard
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
-import com.yatrasetu.app.ui.theme.AzureTeal
-import com.yatrasetu.app.ui.theme.AzureTint
-import com.yatrasetu.app.ui.theme.BrassTint
-import com.yatrasetu.app.ui.theme.BurnishedBrassGold
-import com.yatrasetu.app.ui.theme.CharcoalInk
-import com.yatrasetu.app.ui.theme.CoralSaffron
-import com.yatrasetu.app.ui.theme.CoralTint
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.DeepTerracottaDark
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
+import com.yatrasetu.app.ui.theme.CrimsonTint
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.MarigoldAmber
 import com.yatrasetu.app.ui.theme.PureWhite
-import com.yatrasetu.app.ui.theme.RoyalViolet
 import com.yatrasetu.app.ui.theme.SacredForestJade
-import com.yatrasetu.app.ui.theme.TerracottaTint
+import com.yatrasetu.app.ui.theme.SacredSaffron
 import com.yatrasetu.app.ui.theme.VermilionCrimson
-import com.yatrasetu.app.ui.theme.VioletTint
-import com.yatrasetu.app.ui.theme.WarmLimestone
-import com.yatrasetu.app.ui.theme.WarmSlate
+import com.yatrasetu.app.ui.trips.DigitalPassDialog
+
+private data class QuickActionItem(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit
+)
 
 @Composable
 fun ExploreScreen(
@@ -96,483 +89,323 @@ fun ExploreScreen(
     onSearchQueryChange: (String) -> Unit,
     onSelectFilter: (ExploreFilter) -> Unit,
     onInitializeCatalog: () -> Unit,
-    onOpenProfile: () -> Unit,
     onOpenAiPlanner: (List<String>) -> Unit,
     onOpenService: (ServiceType) -> Unit,
-    onOpenTempleDetail: (String) -> Unit
+    onOpenAllServicesHub: () -> Unit,
+    onOpenMyBookings: () -> Unit,
+    onOpenTempleDetail: (String) -> Unit,
+    onBookGuide: (PilgrimGuide, String) -> Unit,
+    onAdvanceTicketStage: (BookingRecord) -> Unit,
+    onCancelTicket: (String) -> Unit,
+    onOpenTicketDialog: (BookingRecord) -> Unit,
+    onDismissTicketDialog: () -> Unit,
+    cartCount: Int = 0,
+    onOpenCart: () -> Unit = {}
 ) {
+    var showAlertsDialog by remember { mutableStateOf(false) }
+    var showAllTemplesDialog by remember { mutableStateOf(false) }
+    var showGuidesDialog by remember { mutableStateOf(false) }
+
+    uiState.activeTicketForDialog?.let { activeTicket ->
+        DigitalPassDialog(
+            booking = activeTicket,
+            onDismiss = onDismissTicketDialog,
+            onAdvanceStage = onAdvanceTicketStage,
+            onCancelBooking = onCancelTicket
+        )
+    }
+
+    if (showAlertsDialog) {
+        LiveAlertsDialog(
+            alerts = uiState.liveAlerts,
+            temples = uiState.temples,
+            liveCrowdMap = uiState.liveCrowdMap,
+            seedMessage = uiState.seedMessage,
+            onSyncCatalog = onInitializeCatalog,
+            onOpenTemple = { tid ->
+                showAlertsDialog = false
+                onOpenTempleDetail(tid)
+            },
+            onDismiss = { showAlertsDialog = false }
+        )
+    }
+
+    if (showAllTemplesDialog) {
+        AllTemplesDialog(
+            temples = uiState.filteredTemples,
+            liveCrowdMap = uiState.liveCrowdMap,
+            selectedFilter = uiState.selectedFilter,
+            onSelectFilter = onSelectFilter,
+            onOpenTemple = { tid ->
+                showAllTemplesDialog = false
+                onOpenTempleDetail(tid)
+            },
+            onDismiss = { showAllTemplesDialog = false }
+        )
+    }
+
+    if (showGuidesDialog) {
+        FindGuideDialog(
+            guides = uiState.guides,
+            temples = uiState.temples,
+            onBookGuide = { guide, date ->
+                showGuidesDialog = false
+                onBookGuide(guide, date)
+            },
+            onDismiss = { showGuidesDialog = false }
+        )
+    }
+
+    val quickActions = remember(onOpenService, onOpenAiPlanner) {
+        listOf(
+            QuickActionItem("Darshan", PilgrimIcons.DarshanPassTicket) {
+                onOpenService(ServiceType.DARSHAN)
+            },
+            QuickActionItem("Hotels", PilgrimIcons.DharamshalaStay) {
+                onOpenService(ServiceType.STAY)
+            },
+            QuickActionItem("Trip Plan", PilgrimIcons.YatraScrollMap) {
+                onOpenAiPlanner(emptyList())
+            },
+            QuickActionItem("Rides", PilgrimIcons.YatraRathTaxi) {
+                onOpenService(ServiceType.CAB)
+            },
+            QuickActionItem("Trains", PilgrimIcons.PilgrimTrain) {
+                onOpenService(ServiceType.TRAIN)
+            },
+            QuickActionItem("Flights", PilgrimIcons.GarudaFlight) {
+                onOpenService(ServiceType.FLIGHT)
+            },
+            QuickActionItem("Guides", PilgrimIcons.ShrineGuide) {
+                showGuidesDialog = true
+            },
+            QuickActionItem("Buses", PilgrimIcons.PilgrimBus) {
+                onOpenService(ServiceType.BUS)
+            }
+        )
+    }
+
+    val featuredTemple = uiState.temples.firstOrNull { it.id == "rameswaram" }
+        ?: uiState.temples.firstOrNull()
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(PureWhite)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
         contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = 14.dp,
-            bottom = 112.dp
+            start = 18.dp,
+            end = 18.dp,
+            top = 12.dp,
+            bottom = 28.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // 1. Editorial Pure-White Top Header
+        // 1. Clean Header: Lotus Emblem + Title + All Services + Notification Bell
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
+                Row(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = TerracottaTint,
-                        border = BorderStroke(1.dp, DeepTempleTerracotta.copy(alpha = 0.2f))
+                        onClick = onOpenAllServicesHub,
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFFAF6ED),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.size(42.dp)
                     ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            PilgrimIcon(
+                                imageVector = PilgrimIcons.SacredLotusLogo,
+                                contentDescription = "Pilgrim Services",
+                                tint = MaterialTheme.colorScheme.primary,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(2.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "YATRASETU · SMART PILGRIMAGE",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "Pilgrim",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.Bold,
-                            color = DeepTempleTerracotta,
-                            letterSpacing = 0.8.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val firstName = userName.substringBefore(" ").ifBlank { "Traveler" }
+                        Text(
+                            text = "${language.greeting}, $firstName",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    IconButton(
+                        onClick = onOpenAllServicesHub,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.AllServicesHub,
+                            contentDescription = "All Services",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Box {
+                        IconButton(
+                            onClick = onOpenCart,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            PilgrimIcon(
+                                imageVector = PilgrimIcons.BookingCart,
+                                contentDescription = "Booking Cart",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        if (cartCount > 0) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 4.dp, end = 4.dp)
+                            ) {
+                                Text(
+                                    text = cartCount.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 9.sp,
+                                    color = PureWhite,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                    Box {
+                        IconButton(
+                            onClick = { showAlertsDialog = true },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            PilgrimIcon(
+                                imageVector = PilgrimIcons.TempleBell,
+                                contentDescription = "Live alerts",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        if (uiState.liveAlerts.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 8.dp, end = 8.dp)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(VermilionCrimson)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Pill Search Bar
+        item {
+            OutlinedTextField(
+                value = uiState.searchQuery,
+                onValueChange = onSearchQueryChange,
+                placeholder = {
                     Text(
-                        text = "${language.greeting}, ${userName.substringBefore(" ").ifBlank { "Pilgrim" }}",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = CharcoalInk,
+                        text = "Search temples, cities, hotels, cabs, trains...",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = "Plan custom routes, watch live crowd flow & book passes",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = WarmSlate
+                },
+                leadingIcon = {
+                    PilgrimIcon(
+                        imageVector = PilgrimIcons.SearchLens,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
                     )
-                }
-
-                Surface(
-                    onClick = onOpenProfile,
-                    shape = RoundedCornerShape(50),
-                    color = PureWhite,
-                    border = BorderStroke(1.dp, DeepTempleTerracotta.copy(alpha = 0.22f)),
-                    shadowElevation = 3.dp,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(DeepTempleTerracotta, RoyalViolet)
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = "Profile",
-                                tint = PureWhite,
-                                modifier = Modifier.size(17.dp)
+                },
+                trailingIcon = {
+                    if (uiState.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChange("") }) {
+                            PilgrimIcon(
+                                imageVector = PilgrimIcons.CloseCross,
+                                contentDescription = "Clear search",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                        Text(
-                            text = "Profile",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = CharcoalInk
-                        )
                     }
-                }
-            }
-        }
-
-        // 2. Search Bar + Practical Quick-Filters
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = PureWhite,
-                    shadowElevation = 3.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = uiState.searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        placeholder = {
-                            Text(
-                                text = "Search temple, city, or station code (TPTY, BSB)...",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = DeepTempleTerracotta
-                            )
-                        },
-                        trailingIcon = {
-                            if (uiState.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchQueryChange("") }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Clear search",
-                                        tint = WarmSlate
-                                    )
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = PureWhite,
-                            unfocusedContainerColor = PureWhite,
-                            focusedBorderColor = DeepTempleTerracotta,
-                            unfocusedBorderColor = HairlineWarmStone
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    item {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = null,
-                            tint = WarmSlate,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    items(ExploreFilter.entries) { filter ->
-                        val selected = filter == uiState.selectedFilter
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onSelectFilter(filter) },
-                            label = {
-                                Text(
-                                    text = filter.label,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            shape = RoundedCornerShape(50),
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = WarmLimestone,
-                                labelColor = CharcoalInk,
-                                selectedContainerColor = TerracottaTint,
-                                selectedLabelColor = DeepTempleTerracotta
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = Color.Transparent,
-                                selectedBorderColor = DeepTempleTerracotta.copy(alpha = 0.5f)
-                            ),
-                            modifier = Modifier.heightIn(min = 40.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // 3. Empty Firestore 1-Tap Initialization Banner
-        if (uiState.temples.isEmpty()) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = BrassTint,
-                    border = BorderStroke(1.dp, BurnishedBrassGold),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudUpload,
-                                contentDescription = null,
-                                tint = CoralSaffron
-                            )
-                            Text(
-                                text = "Firestore Catalog Not Seeded Yet",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = CharcoalInk
-                            )
-                        }
-                        Text(
-                            text = "Load all 10 temples, trains, buses, flights, dharamshalas, cab rates, and live crowd telemetry into Cloud Firestore in one tap.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = CharcoalInk.copy(alpha = 0.85f)
-                        )
-                        Button(
-                            onClick = onInitializeCatalog,
-                            enabled = !uiState.isSeeding,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = DeepTempleTerracotta,
-                                contentColor = PureWhite
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 50.dp)
-                        ) {
-                            if (uiState.isSeeding) {
-                                CircularProgressIndicator(
-                                    color = PureWhite,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Initializing Catalog...")
-                            } else {
-                                Text("Initialize YatraSetu Firestore Catalog (1 Tap)")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (uiState.seedMessage != null) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = JadeTint,
-                    border = BorderStroke(1.dp, SacredForestJade.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = uiState.seedMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SacredForestJade,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(14.dp)
-                    )
-                }
-            }
-        }
-
-        // 4. Interactive Draggable Yatra Studio Hero Card
-        item {
-            val heroPhoto = uiState.temples.firstOrNull { it.id == "tirupati" }?.imageUrl
-                ?: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Tirumala_Venkateswara_temple_entrance_09062015.JPG/960px-Tirumala_Venkateswara_temple_entrance_09062015.JPG"
-            Surface(
-                onClick = { onOpenAiPlanner(emptyList()) },
-                shape = RoundedCornerShape(28.dp),
-                color = DeepTerracottaDark,
-                shadowElevation = 8.dp,
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(50),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                ),
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    TemplePhotoBanner(
-                        imageUrl = heroPhoto,
-                        contentDescription = "Interactive Yatra Studio",
-                        modifier = Modifier.matchParentSize()
+            )
+        }
+
+        // Search Quick-Book Travel Shortcut when user types any city or destination
+        if (uiState.searchQuery.isNotBlank()) {
+            item {
+                val query = uiState.searchQuery.trim()
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Quick Book Travel for \"$query\"",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.Bold
                     )
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        DeepTerracottaDark.copy(alpha = 0.94f),
-                                        DeepTempleTerracotta.copy(alpha = 0.88f),
-                                        RoyalViolet.copy(alpha = 0.82f)
-                                    )
-                                )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val quickTravel = listOf(
+                            "Book Cab" to ServiceType.CAB,
+                            "Find Hotel" to ServiceType.STAY,
+                            "Trains" to ServiceType.TRAIN,
+                            "Buses" to ServiceType.BUS,
+                            "Flights" to ServiceType.FLIGHT,
+                            "Darshan" to ServiceType.DARSHAN
+                        )
+                        items(quickTravel) { (label, svc) ->
+                            FilterChip(
+                                selected = false,
+                                onClick = { onOpenService(svc) },
+                                label = { Text(label) }
                             )
-                    )
-                    Column(
-                        modifier = Modifier.padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = BurnishedBrassGold.copy(alpha = 0.24f),
-                                border = BorderStroke(1.dp, BurnishedBrassGold.copy(alpha = 0.65f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = BurnishedBrassGold,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "DRAGGABLE YATRA STUDIO",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = BurnishedBrassGold,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = "Craft & Customize Your 2–3 Temple Yatra",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = PureWhite
-                        )
-                        Text(
-                            text = "Drag stops to reorder, overwrite trains/stays/costs live, and optimize dates with AWS Cloud.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PureWhite.copy(alpha = 0.88f)
-                        )
-
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = PureWhite,
-                            shadowElevation = 2.dp
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "Open Yatra Studio",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeepTempleTerracotta
-                                )
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                    contentDescription = null,
-                                    tint = DeepTempleTerracotta,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
                         }
                     }
                 }
             }
         }
 
-        // 5. Signature Asymmetric Bento Services Grid
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Quick Bookings",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = CharcoalInk
-                    )
-                    Text(
-                        text = "Instant QR + UPI",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = DeepTempleTerracotta,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                // Featured 2-column row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    BentoServiceTile(
-                        title = "Darshan",
-                        subtitle = "Priority & Free QR",
-                        icon = Icons.Rounded.TempleHindu,
-                        tint = DeepTempleTerracotta,
-                        tintBg = TerracottaTint,
-                        featured = true,
-                        onClick = { onOpenService(ServiceType.DARSHAN) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BentoServiceTile(
-                        title = "Stays",
-                        subtitle = "Trust Dharamshalas",
-                        icon = Icons.Rounded.Bed,
-                        tint = SacredForestJade,
-                        tintBg = JadeTint,
-                        featured = true,
-                        onClick = { onOpenService(ServiceType.STAY) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Compact 4-item transit grid (2x2)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    BentoServiceTile(
-                        title = "Trains",
-                        subtitle = "SL · 3A · 2A",
-                        icon = Icons.Rounded.Train,
-                        tint = AzureTeal,
-                        tintBg = AzureTint,
-                        onClick = { onOpenService(ServiceType.TRAIN) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BentoServiceTile(
-                        title = "Cabs",
-                        subtitle = "Inter-Temple",
-                        icon = Icons.Rounded.LocalTaxi,
-                        tint = CoralSaffron,
-                        tintBg = CoralTint,
-                        onClick = { onOpenService(ServiceType.CAB) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    BentoServiceTile(
-                        title = "Buses",
-                        subtitle = "RTC & Volvo",
-                        icon = Icons.Rounded.DirectionsBus,
-                        tint = RoyalViolet,
-                        tintBg = VioletTint,
-                        onClick = { onOpenService(ServiceType.BUS) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    BentoServiceTile(
-                        title = "Flights",
-                        subtitle = "Direct Air",
-                        icon = Icons.Rounded.Flight,
-                        tint = BurnishedBrassGold,
-                        tintBg = BrassTint,
-                        onClick = { onOpenService(ServiceType.FLIGHT) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        // 6. Live Temple Crowd Pulse Strip
-        if (uiState.temples.isNotEmpty()) {
+        // 3. Rapido-Style Live Active Tickets Dock (appears whenever user has active rides/tickets)
+        if (uiState.activeTickets.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -580,32 +413,201 @@ fun ExploreScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Live Temple Crowd Pulse",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = CharcoalInk
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = JadeTint
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "LIVE CAMERA AI",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = "Active Live Tickets",
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = SacredForestJade,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = JadeTint
+                            ) {
+                                Text(
+                                    text = "${uiState.activeTickets.size} Live",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SacredForestJade,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "All Tickets →",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onOpenMyBookings)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    if (uiState.activeTickets.size == 1) {
+                        RapidoActiveTicketCard(
+                            booking = uiState.activeTickets.first(),
+                            onAdvanceStage = onAdvanceTicketStage,
+                            onOpenPass = onOpenTicketDialog,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(uiState.activeTickets, key = { "live_${it.bookingId}" }) { ticket ->
+                                RapidoActiveTicketCard(
+                                    booking = ticket,
+                                    onAdvanceStage = onAdvanceTicketStage,
+                                    onOpenPass = onOpenTicketDialog,
+                                    modifier = Modifier.width(316.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Full-Width Rounded Featured Temple Banner
+        item {
+            val heroUrl = featuredTemple?.imageUrl
+                ?: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Ramanathaswamy_Temple_01.jpg/960px-Ramanathaswamy_Temple_01.jpg"
+            Surface(
+                onClick = {
+                    if (featuredTemple != null) onOpenTempleDetail(featuredTemple.id)
+                },
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(176.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    TemplePhotoBanner(
+                        imageUrl = heroUrl,
+                        contentDescription = "Featured Temple",
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = 0.28f),
+                                        Color.Black.copy(alpha = 0.45f),
+                                        Color.Black.copy(alpha = 0.52f)
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Featured Temple",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = PureWhite,
+                            textAlign = TextAlign.Center
+                        )
+                        if (featuredTemple != null) {
+                            Text(
+                                text = "${featuredTemple.name} · ${featuredTemple.city}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = PureWhite.copy(alpha = 0.92f),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
+                }
+            }
+        }
 
+        // 5. Clean 4x2 Circular Quick Action Grid (All Travel + Pilgrimage Modes)
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                quickActions.chunked(4).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        rowItems.forEach { item ->
+                            QuickCircleAction(
+                                item = item,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Popular Temples Header + See All + Horizontal Cards
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (uiState.searchQuery.isBlank()) {
+                            "Popular Temples"
+                        } else {
+                            "Matching Temples (${uiState.popularTemples.size})"
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "See All",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showAllTemplesDialog = true }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                }
+
+                if (uiState.popularTemples.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "No temples matched \"${uiState.searchQuery}\". Use Quick Book above for any city or tap See All.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(uiState.temples, key = { it.id }) { temple ->
-                            LivePulseTempleCard(
+                        items(uiState.popularTemples, key = { it.id }) { temple ->
+                            PopularTempleCard(
                                 temple = temple,
-                                crowd = uiState.liveCrowdMap[temple.id],
                                 onClick = { onOpenTempleDetail(temple.id) }
                             )
                         }
@@ -613,360 +615,549 @@ fun ExploreScreen(
                 }
             }
         }
-
-        // 7. Curated Sacred Circuits
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Curated Sacred Circuits",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CharcoalInk
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(uiState.circuits, key = { it.id }) { circuit ->
-                        CircuitPresetCard(
-                            circuit = circuit,
-                            onClick = { onOpenAiPlanner(circuit.templeIds) }
-                        )
-                    }
-                }
-            }
-        }
-
-        // 8. Sacred Destinations Directory
-        if (uiState.filteredTemples.isNotEmpty()) {
-            item {
-                Text(
-                    text = if (uiState.searchQuery.isBlank() && uiState.selectedFilter == ExploreFilter.ALL) {
-                        "Sacred Destinations"
-                    } else {
-                        "Matching Shrines (${uiState.filteredTemples.size})"
-                    },
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = CharcoalInk
-                )
-            }
-            items(uiState.filteredTemples, key = { "dir_${it.id}" }) { temple ->
-                TempleDirectoryCard(
-                    temple = temple,
-                    crowd = uiState.liveCrowdMap[temple.id],
-                    onClick = { onOpenTempleDetail(temple.id) }
-                )
-            }
-        } else if (uiState.temples.isNotEmpty()) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = WarmLimestone,
-                    border = BorderStroke(1.dp, HairlineWarmStone),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "No temples match the current filter/search. Tap 'All Shrines' to view all destinations.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = WarmSlate,
-                        modifier = Modifier.padding(18.dp)
-                    )
-                }
-            }
-        }
     }
 }
 
 @Composable
-private fun LivePulseTempleCard(
-    temple: Temple,
-    crowd: LiveCrowd?,
-    onClick: () -> Unit
+private fun QuickCircleAction(
+    item: QuickActionItem,
+    modifier: Modifier = Modifier
 ) {
-    val progress = crowd?.occupancyFraction ?: 0.2f
-    val statusColor = when ((crowd?.status ?: "LOW").uppercase()) {
-        "HEAVY" -> VermilionCrimson
-        "MODERATE" -> MarigoldAmber
-        else -> SacredForestJade
-    }
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        color = PureWhite,
-        border = BorderStroke(1.dp, HairlineWarmStone),
-        shadowElevation = 4.dp,
-        modifier = Modifier.width(260.dp)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = item.onClick)
+            .padding(horizontal = 3.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(136.dp)
-            ) {
-                TemplePhotoBanner(
-                    imageUrl = temple.imageUrl,
-                    contentDescription = temple.name,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.14f),
-                                    Color.Transparent,
-                                    CharcoalInk.copy(alpha = 0.80f)
-                                )
-                            )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp)
-                ) {
-                    LiveCrowdPulseBadge(liveCrowd = crowd)
-                }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.LocationOn,
-                        contentDescription = null,
-                        tint = PureWhite,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "${temple.city} · Hub ${temple.hubStation}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = PureWhite,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Text(
-                    text = temple.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = CharcoalInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                LinearProgressIndicator(
-                    progress = { progress },
-                    color = statusColor,
-                    trackColor = WarmLimestone,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(50))
-                )
-                val occupancy = crowd?.let { "${it.netInside}/${it.capacity} inside (${it.occupancyPercent}%)" }
-                    ?: "Capacity ${temple.capacity}"
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = occupancy,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = DeepTempleTerracotta,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = crowd?.let { "~${it.waitMins}m wait" } ?: "Live",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = statusColor,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CircuitPresetCard(
-    circuit: CircuitPreset,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        color = PureWhite,
-        border = BorderStroke(1.dp, HairlineWarmStone),
-        shadowElevation = 4.dp,
-        modifier = Modifier.width(280.dp)
-    ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(132.dp)
-            ) {
-                TemplePhotoBanner(
-                    imageUrl = circuit.imageUrl,
-                    contentDescription = circuit.title,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.14f),
-                                    CharcoalInk.copy(alpha = 0.70f)
-                                )
-                            )
-                        )
-                )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = PureWhite.copy(alpha = 0.94f),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        text = "${circuit.badge} · ${circuit.durationDays}D",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = DeepTempleTerracotta,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-                Text(
-                    text = circuit.subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = PureWhite,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(12.dp)
-                )
-            }
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = circuit.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = CharcoalInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "From ₹${circuit.startingInr}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = SacredForestJade,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = TerracottaTint
-                    ) {
-                        Text(
-                            text = "Customize →",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = DeepTempleTerracotta,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TempleDirectoryCard(
-    temple: Temple,
-    crowd: LiveCrowd?,
-    onClick: () -> Unit
-) {
-    val progress = crowd?.occupancyFraction ?: 0.25f
-    val statusColor = when ((crowd?.status ?: "LOW").uppercase()) {
-        "HEAVY" -> VermilionCrimson
-        "MODERATE" -> MarigoldAmber
-        else -> SacredForestJade
-    }
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        color = PureWhite,
-        border = BorderStroke(1.dp, HairlineWarmStone),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = PureWhite,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 2.dp,
+            modifier = Modifier.size(56.dp)
         ) {
+            Box(contentAlignment = Alignment.Center) {
+                PilgrimIcon(
+                    imageVector = item.icon,
+                    contentDescription = item.label,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+        Text(
+            text = item.label,
+            style = MaterialTheme.typography.labelMedium,
+            fontSize = 11.5.sp,
+            softWrap = false,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun PopularTempleCard(
+    temple: Temple,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
+        modifier = Modifier.width(164.dp)
+    ) {
+        Column {
             TemplePhotoBanner(
                 imageUrl = temple.imageUrl,
                 contentDescription = temple.name,
                 modifier = Modifier
-                    .size(96.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .fillMaxWidth()
+                    .height(104.dp)
             )
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                LiveCrowdPulseBadge(liveCrowd = crowd)
                 Text(
                     text = temple.name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = CharcoalInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${temple.city}, ${temple.state} · ${temple.darshanTimings}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = WarmSlate,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                LinearProgressIndicator(
-                    progress = { progress },
-                    color = statusColor,
-                    trackColor = WarmLimestone,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(50))
-                )
                 Text(
-                    text = if (temple.specialDarshanInr == 0) {
-                        "Free Sugam Darshan · Hub ${temple.hubStation}"
-                    } else {
-                        "Special Darshan ₹${temple.specialDarshanInr} · Hub ${temple.hubStation}"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = DeepTempleTerracotta,
-                    fontWeight = FontWeight.SemiBold
+                    text = "${temple.city}, ${temple.state}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveAlertsDialog(
+    alerts: List<CrowdAlertItem>,
+    temples: List<Temple>,
+    liveCrowdMap: Map<String, LiveCrowd>,
+    seedMessage: String?,
+    onSyncCatalog: () -> Unit,
+    onOpenTemple: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val quietTemples = temples.filter { liveCrowdMap[it.id]?.status.equals("LOW", ignoreCase = true) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.TempleBell,
+                            contentDescription = null,
+                            tint = SacredSaffron,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = "Live Temple Alerts",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.CloseCross,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                if (seedMessage != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = JadeTint,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = seedMessage,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = SacredForestJade,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
+                if (alerts.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = JadeTint.copy(alpha = 0.35f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "All monitored temples currently have calm crowd flow.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = SacredForestJade,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                } else {
+                    alerts.forEach { alert ->
+                        val isCrit = alert.severity == "Critical"
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = (if (isCrit) CrimsonTint else Color(0xFFFEF3C7)).copy(alpha = 0.45f),
+                            border = BorderStroke(
+                                1.dp,
+                                (if (isCrit) VermilionCrimson else MarigoldAmber).copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "${alert.templeName} · ${alert.severity.uppercase()}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isCrit) VermilionCrimson else MarigoldAmber
+                                )
+                                Text(
+                                    text = alert.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (quietTemples.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text(
+                        text = "Calm Shrines Right Now",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = SacredForestJade
+                    )
+                    quietTemples.take(3).forEach { temple ->
+                        Surface(
+                            onClick = { onOpenTemple(temple.id) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = temple.name,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${temple.city} · ~${liveCrowdMap[temple.id]?.waitMins ?: 15}m wait",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = SacredForestJade
+                                    )
+                                }
+                                PilgrimIcon(
+                                    imageVector = PilgrimIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(onClick = onSyncCatalog) {
+                        Text("Refresh Cloud Sync")
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Done")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AllTemplesDialog(
+    temples: List<Temple>,
+    liveCrowdMap: Map<String, LiveCrowd>,
+    selectedFilter: ExploreFilter,
+    onSelectFilter: (ExploreFilter) -> Unit,
+    onOpenTemple: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 620.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "All Temples (${temples.size})",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    IconButton(onClick = onDismiss) {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.CloseCross,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ExploreFilter.entries) { filter ->
+                        val selected = filter == selectedFilter
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectFilter(filter) },
+                            label = { Text(filter.label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.secondary
+                            )
+                        )
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(temples, key = { "all_${it.id}" }) { temple ->
+                        Surface(
+                            onClick = { onOpenTemple(temple.id) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TemplePhotoBanner(
+                                    imageUrl = temple.imageUrl,
+                                    contentDescription = temple.name,
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = temple.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${temple.city}, ${temple.state}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    LiveCrowdPulseBadge(
+                                        liveCrowd = liveCrowdMap[temple.id],
+                                        compactLabel = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FindGuideDialog(
+    guides: List<PilgrimGuide>,
+    temples: List<Temple>,
+    onBookGuide: (PilgrimGuide, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedCity by remember { mutableStateOf("All") }
+    var selectedDate by remember { mutableStateOf("Tomorrow") }
+    val cities = remember(guides) {
+        listOf("All") + guides.map { it.city }.distinct()
+    }
+    val filtered = remember(guides, selectedCity) {
+        guides.filter { selectedCity == "All" || it.city == selectedCity }
+    }
+    val templeNames = remember(temples) { temples.associate { it.id to it.name } }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 620.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.ShrineGuide,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = "Verified Local Guides",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.CloseCross,
+                            contentDescription = "Close",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf("Today", "Tomorrow", "This Weekend")) { d ->
+                        FilterChip(
+                            selected = selectedDate == d,
+                            onClick = { selectedDate = d },
+                            label = { Text(d) }
+                        )
+                    }
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(cities) { city ->
+                        FilterChip(
+                            selected = selectedCity == city,
+                            onClick = { selectedCity = city },
+                            label = { Text(city) }
+                        )
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filtered, key = { it.id }) { guide ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = guide.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "${templeNames[guide.templeId] ?: guide.city} · ${guide.experienceYrs} yrs exp · ★ ${guide.rating}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Text(
+                                            text = "₹${guide.feeInr}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${guide.specialty} · Languages: ${guide.languages.joinToString(", ")}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = { onBookGuide(guide, selectedDate) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 44.dp)
+                                ) {
+                                    Text("Book Guide & Generate QR Pass")
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

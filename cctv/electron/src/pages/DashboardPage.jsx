@@ -1,19 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  Camera,
-  Eye,
-  Plus,
-  RotateCcw,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
-  Sliders,
-  Ticket,
-  Users
-} from "lucide-react";
+import { CustomIcon } from "../components/AppIcons";
 import CameraCard from "../components/CameraCard";
 
 export default function DashboardPage({
@@ -87,8 +73,8 @@ export default function DashboardPage({
     <div className="space-y-5">
       {alertLevel === "critical" && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900 shadow-sm">
-          <div className="flex items-center gap-2.5 font-bold">
-            <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+          <div className="flex items-center gap-3 font-bold">
+            <CustomIcon name="securityGuard" className="h-7 w-7" />
             <span>
               OVER-CAPACITY ALERT ({temple?.name}): {effectiveOccupancy}/{maxCapacity} ({pct}%). Pause outer entry gates immediately.
             </span>
@@ -104,24 +90,23 @@ export default function DashboardPage({
                 instruction: "Hold outer queue immediately — temple capacity threshold exceeded."
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 shadow-sm transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700 shadow-sm transition"
           >
-            <Send className="h-3.5 w-3.5" />
             Dispatch Hold Alert
           </button>
         </div>
       )}
 
-      {/* Pleasant Rounded KPI Summary Cards */}
+      {/* Custom Icon KPI Summary Cards */}
       <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-6">
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
               Total Entries
             </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <ArrowDownRight className="h-4 w-4" />
-            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-100 p-1.5">
+              <CustomIcon name="entry" className="h-6 w-6" />
+            </div>
           </div>
           <div className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
             {totalEntries}
@@ -134,9 +119,9 @@ export default function DashboardPage({
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
               Total Exits
             </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <ArrowUpRight className="h-4 w-4" />
-            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 p-1.5">
+              <CustomIcon name="exit" className="h-6 w-6" />
+            </div>
           </div>
           <div className="mt-2 text-2xl font-bold text-blue-600 tabular-nums">
             {totalExits}
@@ -149,9 +134,9 @@ export default function DashboardPage({
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
               Inside Now
             </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
-              <Users className="h-4 w-4" />
-            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
+              <CustomIcon name="people" className="h-6 w-6" />
+            </div>
           </div>
           <div className="mt-2 text-2xl font-bold text-orange-600 tabular-nums">
             {currentlyInside}
@@ -164,9 +149,9 @@ export default function DashboardPage({
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
               Hall Present
             </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-              <Eye className="h-4 w-4" />
-            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 p-1.5">
+              <CustomIcon name="hall" className="h-6 w-6" />
+            </div>
           </div>
           <div className="mt-2 text-2xl font-bold text-blue-800 tabular-nums">
             {livePresent}
@@ -179,9 +164,9 @@ export default function DashboardPage({
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
               Slot Check-Ins
             </span>
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
-              <Ticket className="h-4 w-4" />
-            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
+              <CustomIcon name="ticket" className="h-6 w-6" />
+            </div>
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
             {totalCheckedIn}
@@ -206,11 +191,6 @@ export default function DashboardPage({
                   : "border-emerald-200 bg-emerald-50 text-emerald-700"
               }`}
             >
-              {alertLevel === "normal" ? (
-                <ShieldCheck className="h-3 w-3" />
-              ) : (
-                <ShieldAlert className="h-3 w-3" />
-              )}
               {alertLabel}
             </span>
           </div>
@@ -240,29 +220,33 @@ export default function DashboardPage({
       {/* Gate & Location Occupancy Panel */}
       <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-5 py-3.5">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Gate &amp; Zone Occupancy — {temple?.name}
-            </h2>
-            <p className="text-xs text-slate-500">
-              Live load compared against per-gate threshold capacities
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
+              <CustomIcon name="hall" className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Gate &amp; Zone Occupancy — {temple?.name}
+              </h2>
+              <p className="text-xs text-slate-500">
+                Live load compared against per-gate threshold capacities
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onResetCounters}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 transition"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset Counters
+              ↺ Reset Counters
             </button>
             <button
               type="button"
               onClick={onOpenCameraConfig}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-orange-600 shadow-sm transition"
+              className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-orange-600 shadow-sm transition"
             >
-              <Sliders className="h-3.5 w-3.5" />
+              <CustomIcon name="cctv" className="h-4 w-4" />
               Configure Cameras
             </button>
           </div>
@@ -330,8 +314,8 @@ export default function DashboardPage({
       {/* Camera Feeds Grid */}
       {cameras.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-sm">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 border border-blue-100 text-blue-600">
-            <Camera className="h-6 w-6" />
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 border border-blue-100 p-2.5">
+            <CustomIcon name="cctv" className="h-11 w-11" />
           </div>
           <h3 className="mt-3 text-sm font-bold text-slate-900">
             No Video Channels Assigned to {temple?.name}
@@ -342,10 +326,9 @@ export default function DashboardPage({
           <button
             type="button"
             onClick={onOpenCameraConfig}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition"
           >
-            <Plus className="h-3.5 w-3.5" />
-            Configure Cameras
+            + Configure Cameras
           </button>
         </div>
       ) : (

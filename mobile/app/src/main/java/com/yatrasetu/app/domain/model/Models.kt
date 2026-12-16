@@ -49,6 +49,33 @@ data class Temple(
     val crowdForecast: Map<String, String> = emptyMap()
 )
 
+// 1b. temples/{templeId}/time_slots/{slotId} (managed live by CCTV Admin Console & booked by Mobile)
+data class TempleTimeSlot(
+    val id: String = "",
+    val label: String = "",
+    val startTime: String = "",
+    val endTime: String = "",
+    val capacity: Int = 200,
+    val bookedCount: Int = 0,
+    val checkedInCount: Int = 0,
+    val status: String = "Open" // Open | Filling Fast | Full | Closed
+) {
+    val remainingSeats: Int
+        get() = (capacity - bookedCount).coerceAtLeast(0)
+
+    val isClosedOrFull: Boolean
+        get() = status.equals("Closed", ignoreCase = true) ||
+            status.equals("Full", ignoreCase = true) ||
+            remainingSeats <= 0
+
+    val timeRangeLabel: String
+        get() = if (startTime.isNotBlank() && endTime.isNotBlank()) {
+            "$startTime – $endTime · $label"
+        } else {
+            label
+        }
+}
+
 // 2. trains/{trainId}
 data class Train(
     val id: String = "",
@@ -111,7 +138,21 @@ data class Stay(
     val roomsAvailable: Int = 12
 )
 
-// 6. config/cab_pricing
+// 6. guides/{guideId}
+data class PilgrimGuide(
+    val id: String = "",
+    val name: String = "",
+    val templeId: String = "",
+    val city: String = "",
+    val languages: List<String> = emptyList(),
+    val experienceYrs: Int = 5,
+    val specialty: String = "",
+    val feeInr: Int = 500,
+    val rating: Double = 4.8,
+    val verified: Boolean = true
+)
+
+// 7. config/cab_pricing
 data class CabPricingConfig(
     val hatchbackPerKm: Int = 13,
     val sedanPerKm: Int = 16,
@@ -120,7 +161,7 @@ data class CabPricingConfig(
     val longDriverAllowance: Int = 300
 )
 
-// 7. live_crowd/{templeId}
+// 8. live_crowd/{templeId}
 data class LiveCrowd(
     val templeId: String = "",
     val inCount: Int = 0,
@@ -139,13 +180,20 @@ data class LiveCrowd(
 
     val badgeLabel: String
         get() = when (status.uppercase()) {
-            "HEAVY" -> "Heavy Surge · ~${if (waitMins >= 120) "2h+" else "${waitMins}m"} wait"
-            "MODERATE" -> "Moderate · ~${waitMins}m wait"
-            else -> "Quiet · ~${waitMins}m wait"
+            "HEAVY" -> "High Crowd"
+            "MODERATE" -> "Medium Crowd"
+            else -> "Low Crowd"
+        }
+
+    val detailedLabel: String
+        get() = when (status.uppercase()) {
+            "HEAVY" -> "High Crowd · ~${if (waitMins >= 120) "2h+" else "${waitMins}m"} wait"
+            "MODERATE" -> "Medium Crowd · ~${waitMins}m wait"
+            else -> "Low Crowd · ~${waitMins}m wait"
         }
 }
 
-// 8. users/{uid}
+// 9. users/{uid}
 data class CoTraveler(
     val name: String = "",
     val age: Int = 30,
@@ -156,18 +204,22 @@ data class UserProfile(
     val uid: String = "",
     val name: String = "",
     val email: String = "",
+    val photoUrl: String = "",
+    val phoneNumber: String = "",
+    val age: Int = 0,
+    val emergencyContact: String = "",
     val homeStation: String = "Visakhapatnam (VSKP)",
     val language: String = "en",
     val coTravelers: List<CoTraveler> = emptyList()
 )
 
-// 9. bookings/{bookingId}
+// 10. bookings/{bookingId}
 data class BookingRecord(
     val bookingId: String = "",
     val uid: String = "",
     val userName: String = "",
     val templeId: String = "",
-    val serviceType: String = "DARSHAN", // DARSHAN|TRAIN|STAY|CAB|BUS|FLIGHT
+    val serviceType: String = "DARSHAN", // DARSHAN|TRAIN|STAY|CAB|BUS|FLIGHT|GUIDE
     val title: String = "",
     val subtitle: String = "",
     val travelDate: String = "",
@@ -177,10 +229,164 @@ data class BookingRecord(
     val amountInr: Int = 0,
     val status: String = "CONFIRMED",
     val qrPayload: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val liveStage: String = "",
+    val otpCode: String = "",
+    val assignedPartner: String = "",
+    val etaLabel: String = "",
+    val paymentStatus: String = "PAID", // UNPAID_PENDING | PAID | FREE | CANCELLED
+    val paymentId: String = "",
+    val upiAppUsed: String = "",
+    val paidToNumber: String = "",
+    val travelersJson: String = "",
+    val serviceMetadataJson: String = "",
+    val contactPhone: String = "",
+    val contactEmail: String = "",
+    val baseFareInr: Int = 0,
+    val taxesAndFeesInr: Int = 0
+) {
+    val isCanceled: Boolean
+        get() = status.equals("CANCELLED", ignoreCase = true) ||
+            status.equals("CANCELED", ignoreCase = true) ||
+            paymentStatus.equals("CANCELLED", ignoreCase = true)
+
+    val isCompleted: Boolean
+        get() = status.equals("COMPLETED", ignoreCase = true) ||
+            status.equals("PAST", ignoreCase = true) ||
+            liveStage.equals("COMPLETED", ignoreCase = true)
+
+    val isPaymentPending: Boolean
+        get() = !isCanceled &&
+            (paymentStatus.equals("UNPAID_PENDING", ignoreCase = true) ||
+                status.equals("PENDING_PAYMENT", ignoreCase = true))
+
+    val isPaidOrFree: Boolean
+        get() = amountInr <= 0 ||
+            paymentStatus.equals("PAID", ignoreCase = true) ||
+            paymentStatus.equals("FREE", ignoreCase = true) ||
+            !isPaymentPending
+
+    val isQrUnlocked: Boolean
+        get() = !isCanceled && !isPaymentPending
+
+    val isLiveActive: Boolean
+        get() = !isCanceled && !isCompleted
+
+    val effectiveStage: String
+        get() = when {
+            isCanceled -> "CANCELLED"
+            isPaymentPending -> "PAYMENT_PENDING"
+            isCompleted -> "COMPLETED"
+            liveStage.isNotBlank() -> liveStage.uppercase()
+            serviceType.equals("CAB", ignoreCase = true) -> "DRIVER_ASSIGNED"
+            serviceType.equals("STAY", ignoreCase = true) -> "CHECKIN_READY"
+            serviceType.equals("TRAIN", ignoreCase = true) ||
+                serviceType.equals("BUS", ignoreCase = true) ||
+                serviceType.equals("FLIGHT", ignoreCase = true) -> "TICKET_CONFIRMED"
+            else -> "PASS_ACTIVE"
+        }
+
+    val stageDisplayLabel: String
+        get() = when (effectiveStage) {
+            "PAYMENT_PENDING" -> "PAYMENT PENDING"
+            "DRIVER_ASSIGNED" -> "DRIVER EN ROUTE"
+            "DRIVER_ARRIVED" -> "CAB ARRIVED · SHARE OTP"
+            "IN_PROGRESS" -> "RIDE IN PROGRESS"
+            "TICKET_CONFIRMED" -> "TICKET CONFIRMED"
+            "BOARDING_OPEN" -> "BOARDING NOW"
+            "CHECKIN_READY" -> "CHECK-IN READY"
+            "CHECKED_IN" -> "CHECKED IN"
+            "PASS_ACTIVE" -> "PASS ACTIVE"
+            "AT_GATE" -> "AT GATE / VERIFIED"
+            "COMPLETED" -> "COMPLETED"
+            "CANCELLED" -> "CANCELED"
+            else -> status.uppercase()
+        }
+
+    val stageProgress: Float
+        get() = when (effectiveStage) {
+            "PAYMENT_PENDING" -> 0.15f
+            "DRIVER_ASSIGNED", "TICKET_CONFIRMED", "CHECKIN_READY", "PASS_ACTIVE" -> 0.34f
+            "DRIVER_ARRIVED", "BOARDING_OPEN", "AT_GATE" -> 0.66f
+            "IN_PROGRESS", "CHECKED_IN" -> 0.85f
+            "COMPLETED" -> 1.0f
+            else -> 0.25f
+        }
+
+    val nextStageActionLabel: String?
+        get() = when (effectiveStage) {
+            "DRIVER_ASSIGNED" -> "Driver Arrived"
+            "DRIVER_ARRIVED" -> "Start Ride"
+            "IN_PROGRESS" -> "Complete Ride"
+            "TICKET_CONFIRMED" -> "Start Boarding"
+            "BOARDING_OPEN" -> "Boarded · On Trip"
+            "CHECKIN_READY" -> "Check In Now"
+            "CHECKED_IN" -> "Complete Stay"
+            "PASS_ACTIVE" -> "Check In at Gate"
+            "AT_GATE" -> "Mark Completed"
+            else -> null
+        }
+
+    val effectiveOtpCode: String
+        get() = otpCode.ifBlank {
+            val digits = kotlin.math.abs(bookingId.hashCode()) % 9000 + 1000
+            when (serviceType.uppercase()) {
+                "CAB" -> "OTP $digits"
+                "STAY" -> "PIN $digits"
+                "TRAIN", "BUS", "FLIGHT" -> "PNR ${bookingId.takeLast(4).uppercase()}${(digits % 90 + 10)}"
+                else -> "GATE $digits"
+            }
+        }
+}
+
+// 10b. Booking Cart, Travelers & Payment Checkout Sync Models
+data class TravelerInfo(
+    val fullName: String = "",
+    val age: Int = 30,
+    val gender: String = "Male", // Male | Female | Other
+    val idType: String = "Aadhaar", // Aadhaar | PAN | Passport | Driving License
+    val idNumber: String = "",
+    val seatOrBerthPref: String = "Any" // Lower Berth | Window | Aisle | Any
+)
+
+data class BookingCartItem(
+    val itemId: String = "",
+    val uid: String = "",
+    val templeId: String = "",
+    val serviceType: String = "DARSHAN",
+    val title: String = "",
+    val subtitle: String = "",
+    val travelDate: String = "",
+    val slotTime: String = "",
+    val quantity: Int = 1,
+    val hasSeniors: Boolean = false,
+    val unitPriceInr: Int = 0,
+    val totalPriceInr: Int = 0,
+    val serviceDetails: Map<String, String> = emptyMap(),
+    val sourceTripId: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
 
-// 10. trips/{tripId}
+data class PaymentTransaction(
+    val paymentId: String = "",
+    val uid: String = "",
+    val bookingIds: List<String> = emptyList(),
+    val baseFareInr: Int = 0,
+    val taxesAndFeesInr: Int = 0,
+    val totalAmountInr: Int = 0,
+    val payeeNumber: String = "9381254685",
+    val upiId: String = "9381254685@ybl",
+    val upiAppSelected: String = "PhonePe",
+    val status: String = "PENDING_TIMER", // PENDING_TIMER | REDIRECTED | PAID | EXPIRED | FAILED
+    val txnRef: String = "",
+    val contactPhone: String = "",
+    val contactEmail: String = "",
+    val expiresAtEpoch: Long = 0L,
+    val paidAtEpoch: Long = 0L,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+// 11. trips/{tripId}
 data class TripRecord(
     val tripId: String = "",
     val uid: String = "",
@@ -197,6 +403,35 @@ data class TripRecord(
     val daysJson: String = "",
     val status: String = "PLANNED",
     val createdAt: Long = System.currentTimeMillis()
+)
+
+// 12. community_posts/{postId}
+data class CommunityComment(
+    val id: String = "",
+    val authorName: String = "",
+    val text: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+data class CommunityPost(
+    val postId: String = "",
+    val uid: String = "",
+    val authorName: String = "",
+    val templeTag: String = "",
+    val content: String = "",
+    val likesCount: Int = 0,
+    val likedByUids: List<String> = emptyList(),
+    val comments: List<CommunityComment> = emptyList(),
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+// 13. Live Temple Alerts (derived from live_crowd + security_alerts)
+data class CrowdAlertItem(
+    val id: String = "",
+    val templeName: String = "",
+    val severity: String = "Info", // Critical | Warning | Info
+    val message: String = "",
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 // Exact AWS Lambda API Contract

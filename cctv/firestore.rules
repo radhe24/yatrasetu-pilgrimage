@@ -71,12 +71,20 @@ service cloud.firestore {
       }
     }
 
-    // Existing YatraSetu shared read collections (for mobile/web interoperability)
-    match /trains/{docId} { allow read: if true; allow write: if false; }
-    match /buses/{docId} { allow read: if true; allow write: if false; }
-    match /flights/{docId} { allow read: if true; allow write: if false; }
-    match /stays/{docId} { allow read: if true; allow write: if false; }
-    match /config/{docId} { allow read: if true; allow write: if false; }
+    // YatraSetu mobile & web shared catalog & user data collections
+    match /trains/{docId} { allow read, write: if true; }
+    match /buses/{docId} { allow read, write: if true; }
+    match /flights/{docId} { allow read, write: if true; }
+    match /stays/{docId} { allow read, write: if true; }
+    match /guides/{docId} { allow read, write: if true; }
+    match /config/{docId} { allow read, write: if true; }
     match /live_crowd/{docId} { allow read, write: if true; }
+    match /users/{docId} { allow read, write: if true; }
+    match /bookings/{docId} { allow read, write: if true; }
+    match /cart_items/{docId} { allow read, write: if true; }
+    match /payments/{docId} { allow read, write: if true; }
+    match /trips/{docId} { allow read, write: if true; }
+    match /community_posts/{docId} { allow read, write: if true; }
+    match /feedback/{docId} { allow read, write: if true; }
   }
 }

@@ -1,15 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  ArrowLeftRight,
-  Camera,
-  Cpu,
-  FolderSearch,
-  Plus,
-  Power,
-  Save,
-  Trash2,
-  Zap
-} from "lucide-react";
+import { CustomIcon } from "./AppIcons";
 import {
   deleteTempleCamera,
   normalizeCameraDoc,
@@ -249,14 +239,23 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
   const isLineDuty = form.duty !== "count_present";
   const isHoriz = form.lineConfig.orientation === "horizontal";
 
+  const dutyIconFor = (duty) =>
+    duty === "count_entry"
+      ? "entry"
+      : duty === "count_exit"
+      ? "exit"
+      : duty === "count_present"
+      ? "hall"
+      : "cctv";
+
   return (
     <div className="min-h-screen bg-[#f5f7fb] text-slate-900 flex flex-col">
       <div className="h-1 w-full bg-gradient-to-r from-blue-700 via-blue-600 to-orange-500" />
 
       <header className="border-b border-slate-200/80 bg-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 text-blue-700">
-            <Camera className="h-5 w-5" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 p-1.5">
+            <CustomIcon name="cctv" className="h-7 w-7" />
           </div>
           <div>
             <h1 className="text-sm font-bold text-slate-900">
@@ -273,13 +272,11 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
           onClick={startNewCamera}
           className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-orange-600 transition shadow-sm"
         >
-          <Plus className="h-3.5 w-3.5" />
-          Add Camera
+          + Add Camera
         </button>
       </header>
 
       <div className="flex-1 grid lg:grid-cols-12 overflow-hidden">
-        {/* Left List */}
         <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 bg-[#f5f7fb] flex flex-col overflow-y-auto p-4 space-y-3.5">
           <div className="flex items-center justify-between px-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -310,26 +307,31 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-bold text-slate-900">
-                          {cam.name}
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-50 border border-slate-200 p-1 shrink-0 mt-0.5">
+                          <CustomIcon name={dutyIconFor(cam.duty)} className="h-5 w-5" />
                         </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-700">
-                            {cam.posting}
-                          </span>
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${dutyMeta.badgeClass}`}
-                          >
-                            {dutyMeta.shortLabel}
-                          </span>
-                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] text-slate-600">
-                            Cap {cam.gateCapacity}
-                          </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-bold text-slate-900">
+                            {cam.name}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            <span className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[10px] font-bold text-orange-700">
+                              {cam.posting}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${dutyMeta.badgeClass}`}
+                            >
+                              {dutyMeta.shortLabel}
+                            </span>
+                            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] text-slate-600">
+                              Cap {cam.gateCapacity}
+                            </span>
+                          </div>
+                          <p className="mt-1 truncate font-mono text-[10px] text-slate-400">
+                            {cam.source}
+                          </p>
                         </div>
-                        <p className="mt-1.5 truncate font-mono text-[10px] text-slate-400">
-                          {cam.source}
-                        </p>
                       </div>
 
                       <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -337,21 +339,21 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
                           type="button"
                           onClick={() => handleToggleCam(cam)}
                           title={cam.enabled ? "Disable" : "Enable"}
-                          className={`rounded-xl border p-1.5 transition ${
+                          className={`rounded-xl border px-2 py-1 text-[10px] font-bold transition ${
                             cam.enabled
                               ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                               : "border-slate-200 bg-slate-50 text-slate-400"
                           }`}
                         >
-                          <Power className="h-3.5 w-3.5" />
+                          {cam.enabled ? "ON" : "OFF"}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteCam(cam)}
                           title="Delete"
-                          className="rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-red-300 hover:text-red-600 transition"
+                          className="rounded-xl border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-400 hover:border-red-300 hover:text-red-600 transition"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          ✕
                         </button>
                       </div>
                     </div>
@@ -364,8 +366,8 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
           {cvSettings && (
             <div className="mt-auto rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-sm">
               <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                <span className="flex items-center gap-1.5">
-                  <Cpu className="h-4 w-4 text-blue-600" />
+                <span className="flex items-center gap-2">
+                  <CustomIcon name="cctv" className="h-4 w-4" />
                   Laptop CPU Tuning
                 </span>
                 {openvinoAvail && (
@@ -373,9 +375,8 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
                     type="button"
                     onClick={handleExportOv}
                     disabled={exportingOv}
-                    className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-[10px] font-bold text-orange-700 hover:bg-orange-100"
+                    className="rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-[10px] font-bold text-orange-700 hover:bg-orange-100"
                   >
-                    <Zap className="h-3 w-3" />
                     {exportingOv ? "Exporting..." : "Export OpenVINO"}
                   </button>
                 )}
@@ -445,13 +446,15 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
           )}
         </aside>
 
-        {/* Right Form */}
         <main className="lg:col-span-8 overflow-y-auto p-6 bg-white">
           <form onSubmit={handleSaveCamera} className="space-y-4 max-w-4xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-bold text-slate-900">
-                {editingId ? `Edit Channel (${editingId})` : "New Camera Channel"}
-              </h2>
+              <div className="flex items-center gap-2.5">
+                <CustomIcon name={dutyIconFor(form.duty)} className="h-6 w-6" />
+                <h2 className="text-base font-bold text-slate-900">
+                  {editingId ? `Edit Channel (${editingId})` : "New Camera Channel"}
+                </h2>
+              </div>
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
@@ -506,7 +509,6 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
                   onClick={handleBrowseVideo}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                 >
-                  <FolderSearch className="h-3.5 w-3.5 text-blue-600" />
                   Browse .mp4
                 </button>
               </div>
@@ -636,7 +638,7 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
                         }
                         className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 shadow-sm"
                       >
-                        <ArrowLeftRight className="h-3.5 w-3.5" />
+                        ⇄{" "}
                         {isHoriz
                           ? form.lineConfig.direction === "forward"
                             ? "Top -> Bottom"
@@ -774,9 +776,9 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
               <button
                 type="submit"
                 disabled={saving || !temple.templeId}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 transition shadow-sm"
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 transition shadow-sm"
               >
-                <Save className="h-3.5 w-3.5" />
+                <CustomIcon name="cctv" className="h-4 w-4" />
                 {saving ? "Saving..." : editingId ? "Update Camera" : "Save Camera"}
               </button>
             </div>

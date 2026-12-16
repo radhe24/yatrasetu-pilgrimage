@@ -1,5 +1,7 @@
 package com.yatrasetu.app.ui.auth
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,45 +19,112 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yatrasetu.app.domain.model.AppLanguage
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
-import com.yatrasetu.app.ui.theme.BrassTint
-import com.yatrasetu.app.ui.theme.BurnishedBrassGold
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
+import com.yatrasetu.app.ui.theme.ApricotCircleTint
+import com.yatrasetu.app.ui.theme.AzureTeal
+import com.yatrasetu.app.ui.theme.AzureTint
 import com.yatrasetu.app.ui.theme.CharcoalInk
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
+import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.PureAlabaster
+import com.yatrasetu.app.ui.theme.PureWhite
+import com.yatrasetu.app.ui.theme.RoyalViolet
+import com.yatrasetu.app.ui.theme.SacredForestJade
+import com.yatrasetu.app.ui.theme.SacredSaffron
 import com.yatrasetu.app.ui.theme.TerracottaTint
-import com.yatrasetu.app.ui.theme.WarmSlate
+import com.yatrasetu.app.ui.theme.VioletTint
+import kotlinx.coroutines.launch
 
-private const val SPLASH_HERO_TIRUPATI =
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Tirumala_Venkateswara_temple_entrance_09062015.JPG/960px-Tirumala_Venkateswara_temple_entrance_09062015.JPG"
-private const val SPLASH_MINI_KASHI =
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Shri_Kashi_Vishwanath_Temple.jpg/960px-Shri_Kashi_Vishwanath_Temple.jpg"
-private const val SPLASH_MINI_AYODHYA =
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Shri_Ram_Janambhoomi_Mandir%2C_Ayodhya.jpg/960px-Shri_Ram_Janambhoomi_Mandir%2C_Ayodhya.jpg"
+private data class GuideSlide(
+    val badge: String,
+    val title: String,
+    val description: String,
+    val highlights: List<Pair<ImageVector, String>>,
+    val accent: Color,
+    val accentBg: Color,
+    val imageUrl: String
+)
+
+private val OnboardingSlides = listOf(
+    GuideSlide(
+        badge = "LIVE TEMPLE TELEMETRY",
+        title = "Real-Time Crowd & Darshan Slots",
+        description = "Check live queue wait times powered by shrine CCTV & admin telemetry, and book verified entry slots in seconds.",
+        highlights = listOf(
+            PilgrimIcons.DarshanPassTicket to "Admin-synced darshan slots & live seat counts",
+            PilgrimIcons.CrowdDevotees to "Low, Medium & High crowd alerts before you travel",
+            PilgrimIcons.VerifiedSeal to "Scannable QR pass unlocked after checkout"
+        ),
+        accent = SacredSaffron,
+        accentBg = ApricotCircleTint,
+        imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Tirumala_Venkateswara_temple_entrance_09062015.JPG/960px-Tirumala_Venkateswara_temple_entrance_09062015.JPG"
+    ),
+    GuideSlide(
+        badge = "ALL-IN-ONE TRAVEL",
+        title = "Trains, Flights, Hotels & Rides",
+        description = "Book every part of your journey from one clean app — intercity rail, buses, flights, stays, and local rides.",
+        highlights = listOf(
+            PilgrimIcons.YatraRathTaxi to "Instant Bike Moto, Auto & Cab rides with live OTP",
+            PilgrimIcons.PilgrimTrain to "Express Trains, Flights & Volvo Bus bookings",
+            PilgrimIcons.DharamshalaStay to "Verified Trust Dharamshalas & city hotels"
+        ),
+        accent = AzureTeal,
+        accentBg = AzureTint,
+        imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Shri_Kashi_Vishwanath_Temple.jpg/960px-Shri_Kashi_Vishwanath_Temple.jpg"
+    ),
+    GuideSlide(
+        badge = "TRIP PLANNER & CART",
+        title = "Plan, Customize & Pay Together",
+        description = "Build or optimize a multi-day itinerary, drag & reorder stops, add all bookings to your Cart, and check out with a 5-min UPI timer.",
+        highlights = listOf(
+            PilgrimIcons.DharmaCompass to "Drag-and-drop itinerary planner with live budget bar",
+            PilgrimIcons.UpiWallet to "Combined Booking Cart & Traveller preference check",
+            PilgrimIcons.CommunitySangha to "Live Pilgrim Community & 1-tap SOS support"
+        ),
+        accent = RoyalViolet,
+        accentBg = VioletTint,
+        imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Shri_Ram_Janambhoomi_Mandir%2C_Ayodhya.jpg/960px-Shri_Ram_Janambhoomi_Mandir%2C_Ayodhya.jpg"
+    ),
+    GuideSlide(
+        badge = "NAMASTE · READY TO BEGIN",
+        title = "Choose Your Language & Sign In",
+        description = "Personalize your Pilgrim experience in English, Telugu, Hindi, or Tamil, then sign in securely to sync trips across devices.",
+        highlights = listOf(
+            PilgrimIcons.GlobeLanguage to "Switch languages anytime inside your Profile",
+            PilgrimIcons.SeniorAccessibility to "Senior Citizen Priority & Large Text support"
+        ),
+        accent = SacredForestJade,
+        accentBg = JadeTint,
+        imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/The_Golden_Temple_of_Amritsar_7.jpg/960px-The_Golden_Temple_of_Amritsar_7.jpg"
+    )
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,39 +133,101 @@ fun WelcomeSplashScreen(
     onLanguageSelected: (AppLanguage) -> Unit,
     onContinue: () -> Unit
 ) {
-    Box(
+    val pagerState = rememberPagerState(pageCount = { OnboardingSlides.size })
+    val scope = rememberCoroutineScope()
+    val isLastSlide = pagerState.currentPage == OnboardingSlides.lastIndex
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PureAlabaster)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp)
+            .padding(horizontal = 22.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+        // Top Brand Row + Skip Action
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Sleek Elevated Photographic Temple Showcase Card
                 Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = PureAlabaster,
-                    border = BorderStroke(1.dp, HairlineWarmStone),
-                    shadowElevation = 6.dp,
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFAF6ED),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    PilgrimIcon(
+                        imageVector = PilgrimIcons.SacredLotusLogo,
+                        contentDescription = "Pilgrim Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(2.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = "Pilgrim",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Starting Guide · ${pagerState.currentPage + 1} of ${OnboardingSlides.size}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (!isLastSlide) {
+                TextButton(onClick = onContinue) {
+                    Text(
+                        text = "Skip",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Swipeable Slides Pager
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) { page ->
+            val slide = OnboardingSlides[page]
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Hero Shrine Card
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 4.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(216.dp)
+                        .height(210.dp)
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         TemplePhotoBanner(
-                            imageUrl = SPLASH_HERO_TIRUPATI,
-                            contentDescription = "Sacred Temples of India",
+                            imageUrl = slide.imageUrl,
+                            contentDescription = slide.title,
                             modifier = Modifier.fillMaxSize()
                         )
                         Box(
@@ -104,202 +235,184 @@ fun WelcomeSplashScreen(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Black.copy(alpha = 0.12f),
+                                        listOf(
                                             Color.Transparent,
-                                            CharcoalInk.copy(alpha = 0.82f)
+                                            CharcoalInk.copy(alpha = 0.72f)
                                         )
                                     )
                                 )
                         )
-
-                        // Floating Mini Shrine Thumbnails Top-Right
-                        Row(
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = slide.accentBg,
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                .align(Alignment.TopStart)
+                                .padding(14.dp)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.5.dp, PureAlabaster),
-                                shadowElevation = 3.dp,
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                TemplePhotoBanner(
-                                    imageUrl = SPLASH_MINI_KASHI,
-                                    contentDescription = "Kashi Vishwanath",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(12.dp))
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.5.dp, PureAlabaster),
-                                shadowElevation = 3.dp,
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                TemplePhotoBanner(
-                                    imageUrl = SPLASH_MINI_AYODHYA,
-                                    contentDescription = "Ayodhya Mandir",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(12.dp))
-                                )
-                            }
+                            Text(
+                                text = slide.badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = slide.accent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
                         }
-
-                        // Bottom Scrim Caption
-                        Row(
+                        Text(
+                            text = slide.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = PureAlabaster,
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                .padding(16.dp)
+                        )
+                    }
+                }
+
+                // Feature Card
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = slide.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        slide.highlights.forEach { (icon, text) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = slide.accentBg,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        PilgrimIcon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = slide.accent,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
                                 Text(
-                                    text = "10+ SACRED DESTINATIONS",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = BurnishedBrassGold,
-                                    letterSpacing = 0.8.sp
+                                    text = text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Text(
-                                    text = "Tirupati · Kashi · Ayodhya · Madurai",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = PureAlabaster
-                                )
+                            }
+                        }
+
+                        // Language Selection on Final Slide
+                        if (page == OnboardingSlides.lastIndex) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "PREFERRED LANGUAGE",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AppLanguage.entries.forEach { lang ->
+                                    val selected = lang == selectedLanguage
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { onLanguageSelected(lang) },
+                                        label = {
+                                            Text(
+                                                text = lang.nativeLabel,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = TerracottaTint,
+                                            selectedLabelColor = MaterialTheme.colorScheme.secondary
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
                 }
+            }
+        }
 
-                Spacer(modifier = Modifier.height(22.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = BrassTint,
-                    border = BorderStroke(1.dp, BurnishedBrassGold.copy(alpha = 0.55f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = DeepTempleTerracotta,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "${selectedLanguage.greeting} · SACRED PILGRIMAGE COMPANION",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = CharcoalInk,
-                            letterSpacing = 0.8.sp
-                        )
-                    }
+        // Slide Indicator Dots + Navigation CTA
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OnboardingSlides.indices.forEach { idx ->
+                    val active = pagerState.currentPage == idx
+                    val dotWidth by animateDpAsState(
+                        targetValue = if (active) 24.dp else 8.dp,
+                        label = "dotWidth"
+                    )
+                    val dotColor by animateColorAsState(
+                        targetValue = if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                        label = "dotColor"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(8.dp)
+                            .width(dotWidth)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = "YatraSetu",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = CharcoalInk,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Calm, budget-smart pilgrimage planning with live temple crowd intelligence and offline darshan passes.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = WarmSlate,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
             }
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Button(
+                onClick = {
+                    if (isLastSlide) {
+                        onContinue()
+                    } else {
+                        scope.launch {
+                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = PureWhite
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 54.dp)
             ) {
                 Text(
-                    text = "CHOOSE PREFERRED LANGUAGE",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = WarmSlate,
-                    letterSpacing = 0.8.sp
+                    text = if (isLastSlide) "Get Started · Sign In →" else "Next Slide →",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    AppLanguage.entries.forEach { language ->
-                        val isSelected = language == selectedLanguage
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onLanguageSelected(language) },
-                            label = {
-                                Text(
-                                    text = language.nativeLabel,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                                )
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = PureAlabaster,
-                                labelColor = CharcoalInk,
-                                selectedContainerColor = TerracottaTint,
-                                selectedLabelColor = DeepTempleTerracotta
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = HairlineWarmStone,
-                                selectedBorderColor = DeepTempleTerracotta
-                            ),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                Button(
-                    onClick = onContinue,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DeepTempleTerracotta,
-                        contentColor = PureAlabaster
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Begin Your Yatra",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = PureAlabaster
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
             }
         }
     }

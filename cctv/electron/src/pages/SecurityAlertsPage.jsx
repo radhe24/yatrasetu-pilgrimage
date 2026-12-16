@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Radio, Send, ShieldAlert } from "lucide-react";
+import { CustomIcon } from "../components/AppIcons";
 import {
   dispatchSecurityAlert,
   updateSecurityAlertStatus
@@ -10,8 +10,7 @@ export default function SecurityAlertsPage({
   temple,
   summary,
   cameras,
-  alerts,
-  onLogEvent
+  alerts
 }) {
   const gateStats = summary?.gate_stats || [];
   const locationOptions = useMemo(() => {
@@ -49,7 +48,6 @@ export default function SecurityAlertsPage({
         instruction: instruction.trim(),
         source: "manual"
       });
-      onLogEvent(`Manual ${severity} alert -> ${targetLoc}`);
       setCustomLocation("");
     } finally {
       setSending(false);
@@ -58,18 +56,22 @@ export default function SecurityAlertsPage({
 
   const handleStatusChange = async (alert, nextStatus) => {
     await updateSecurityAlertStatus(temple.id, alert.id, nextStatus);
-    onLogEvent(`Alert ${alert.id} -> ${nextStatus}`);
   };
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-base font-bold text-slate-900">
-          Security Alerts &amp; Gate Dispatch — {temple.name}
-        </h2>
-        <p className="text-xs font-mono text-slate-500">
-          temples/{temple.id}/security_alerts
-        </p>
+      <div className="flex items-center gap-3">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-orange-200/80 bg-white shadow-sm">
+          <CustomIcon name="securityGuard" className="h-7 w-7" />
+        </div>
+        <div>
+          <h2 className="text-base font-bold text-slate-900">
+            Security Alerts &amp; Gate Dispatch — {temple.name}
+          </h2>
+          <p className="text-xs font-mono text-slate-500">
+            temples/{temple.id}/security_alerts
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
@@ -78,7 +80,7 @@ export default function SecurityAlertsPage({
           className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
         >
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2.5">
-            <Radio className="h-4 w-4 text-orange-500" />
+            <CustomIcon name="securityGuard" className="h-5 w-5" />
             Manual Gate Alert Dispatch
           </div>
 
@@ -157,15 +159,18 @@ export default function SecurityAlertsPage({
           <button
             type="submit"
             disabled={sending}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-orange-500 py-2.5 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50 shadow-sm transition"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 py-2.5 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-50 shadow-sm transition"
           >
-            <Send className="h-3.5 w-3.5" />
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/95">
+              <CustomIcon name="securityGuard" className="h-3.5 w-3.5" />
+            </span>
             {sending ? "Dispatching..." : "Dispatch Security Alert"}
           </button>
         </form>
 
         <div className="lg:col-span-7 rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2.5">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2.5">
+            <CustomIcon name="hall" className="h-4 w-4" />
             Gate Threshold Monitor
           </div>
           {gateStats.length === 0 ? (
@@ -259,17 +264,13 @@ export default function SecurityAlertsPage({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                         a.severity === "Critical"
                           ? "border-red-200 bg-red-100 text-red-700"
                           : "border-orange-200 bg-orange-100 text-orange-700"
                       }`}
                     >
-                      {a.severity === "Critical" ? (
-                        <ShieldAlert className="h-3 w-3" />
-                      ) : (
-                        <AlertTriangle className="h-3 w-3" />
-                      )}
+                      <CustomIcon name="securityGuard" className="h-3.5 w-3.5" />
                       {a.severity}
                     </span>
                     <span className="text-sm font-bold text-slate-900">{a.location}</span>
@@ -311,7 +312,7 @@ export default function SecurityAlertsPage({
                       onClick={() => handleStatusChange(a, "Resolved")}
                       className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>&#10003;</span>
                       Resolve
                     </button>
                   )}

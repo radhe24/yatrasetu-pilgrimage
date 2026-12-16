@@ -1,14 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Building2,
-  Cloud,
-  KeyRound,
-  LayoutDashboard,
-  LogOut,
-  ShieldAlert,
-  Sliders,
-  Ticket
-} from "lucide-react";
+import { CustomIcon, DiyaBadge } from "./components/AppIcons";
 import {
   authenticateTempleOperator,
   createTempleWithCredentials,
@@ -26,7 +17,6 @@ import ChangeCredentialsModal from "./components/ChangeCredentialsModal";
 import DashboardPage from "./pages/DashboardPage";
 import SlotsTicketsPage from "./pages/SlotsTicketsPage";
 import SecurityAlertsPage from "./pages/SecurityAlertsPage";
-import CloudSyncLogPage from "./pages/CloudSyncLogPage";
 import { parseBinaryFramePacket } from "./utils/constants";
 
 const FALLBACK_CONFIG = {
@@ -75,16 +65,9 @@ function MainControlRoom() {
   const [cvCameras, setCvCameras] = useState([]);
   const [cvSummary, setCvSummary] = useState(null);
   const [cvSettings, setCvSettings] = useState(null);
-  const [models, setModels] = useState([]);
-  const [openvinoAvailable, setOpenvinoAvailable] = useState(false);
 
   const [activePage, setActivePage] = useState("dashboard");
   const [credModalOpen, setCredModalOpen] = useState(false);
-  const [autoCloudSync, setAutoCloudSync] = useState(true);
-  const [lastSyncTime, setLastSyncTime] = useState(null);
-  const [syncWriteCount, setSyncWriteCount] = useState(0);
-  const [lastSyncedPayload, setLastSyncedPayload] = useState(null);
-  const [eventLogs, setEventLogs] = useState([]);
   const [toast, setToast] = useState(null);
 
   const frameListenersRef = useRef(new Map());
@@ -96,15 +79,6 @@ function MainControlRoom() {
   useEffect(() => {
     cvSummaryRef.current = cvSummary;
   }, [cvSummary]);
-
-  const addLog = useCallback((message, tid = activeTempleIdRef.current) => {
-    const entry = {
-      time: new Date().toLocaleTimeString(),
-      templeId: tid,
-      message
-    };
-    setEventLogs((prev) => [entry, ...prev].slice(0, 120));
-  }, []);
 
   const showToast = useCallback((message) => {
     setToast({ message, id: Date.now() });
@@ -150,12 +124,10 @@ function MainControlRoom() {
         setFirestoreConnected(true);
         setTemples(list);
       },
-      (err) => {
-        addLog(`Firestore temples subscription error: ${err.message}`, "global");
-      }
+      () => {}
     );
     return () => unsub();
-  }, [addLog]);
+  }, []);
 
   useEffect(() => {
     setFsCameras([]);
@@ -173,21 +145,19 @@ function MainControlRoom() {
       return undefined;
     }
 
-    addLog(`Authenticated session started -> temples/${activeTempleId}`, activeTempleId);
-
     const unsubScope = subscribeTempleScope(activeTempleId, {
       onCameras: (cams) => setFsCameras(cams),
       onSlots: (s) => setSlots(s),
       onTickets: (t) => setTickets(t),
       onLiveStatus: (docData) => setLiveStatusDoc(docData),
       onAlerts: (a) => setAlerts(a),
-      onError: (col, err) => addLog(`Firestore ${col} error: ${err.message}`, activeTempleId)
+      onError: () => {}
     });
 
     return () => {
       unsubScope();
     };
-  }, [activeTempleId, addLog]);
+  }, [activeTempleId]);
 
   useEffect(() => {
     if (!activeTempleId) return;
@@ -242,8 +212,6 @@ function MainControlRoom() {
     if (!res.ok) throw new Error("Backend starting");
     const data = await res.json();
     setCvSettings(data.settings);
-    setModels(data.models || []);
-    setOpenvinoAvailable(Boolean(data.openvino_available));
   }, []);
 
   useEffect(() => {
@@ -351,23 +319,20 @@ function MainControlRoom() {
       lastSyncedAtRef.current = now;
       try {
         await syncTempleLiveStatus(tid, payload);
-        setLastSyncTime(now);
-        setSyncWriteCount((c) => c + 1);
-        setLastSyncedPayload(payload);
-      } catch (err) {
-        addLog(`Cloud sync error: ${err.message}`, tid);
+      } catch {
+        // Ignore transient offline sync errors; retries automatically on next tick
       }
     },
-    [addLog]
+    []
   );
 
   useEffect(() => {
-    if (!autoCloudSync || !activeTempleId) return undefined;
+    if (!activeTempleId) return undefined;
     const interval = setInterval(() => {
       pushLiveStatusToFirestore(false);
     }, 1500);
     return () => clearInterval(interval);
-  }, [autoCloudSync, activeTempleId, pushLiveStatusToFirestore]);
+  }, [activeTempleId, pushLiveStatusToFirestore]);
 
   useEffect(() => {
     if (!activeTempleId || !cvSummary?.gate_stats?.length) return;
@@ -396,11 +361,9 @@ function MainControlRoom() {
             ? `CRITICAL: ${g.posting} at ${g.pct}% capacity (${g.gate_load}/${g.gate_capacity}). Hold incoming flow.`
             : `Warning: ${g.posting} approaching threshold (${g.gate_load}/${g.gate_capacity}).`,
         source: "auto"
-      })
-        .then(() => addLog(`Auto-alert ${sev}: ${g.posting}`, activeTempleId))
-        .catch(() => {});
+      }).catch(() => {});
     }
-  }, [activeTempleId, cvSummary, alerts, addLog]);
+  }, [activeTempleId, cvSummary, alerts]);
 
   const handleSignIn = async ({ templeId, username, password, rememberMe }) => {
     const res = await authenticateTempleOperator({ templeId, username, password });
@@ -441,10 +404,6 @@ function MainControlRoom() {
     sessionStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(SESSION_KEY);
     setAuthSession(null);
-    setEventLogs([]);
-    setSyncWriteCount(0);
-    setLastSyncedPayload(null);
-    setLastSyncTime(null);
     window.templeAPI?.setActiveTemple?.({ templeId: "", templeName: "" });
     if (backendConfig && prevId) {
       try {
@@ -462,17 +421,16 @@ function MainControlRoom() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ temple_id: activeTempleIdRef.current })
     });
-    addLog("Reset temple counters to 0");
     showToast("Temple counters reset");
     setTimeout(() => pushLiveStatusToFirestore(true), 250);
-  }, [backendConfig, addLog, showToast, pushLiveStatusToFirestore]);
+  }, [backendConfig, showToast, pushLiveStatusToFirestore]);
 
   useEffect(() => {
     const u1 = window.templeAPI?.onMenuSwitchTempleLogout?.(() => handleSignOut());
     const u2 = window.templeAPI?.onMenuResetCounters?.(() => handleResetCounters());
     const u3 = window.templeAPI?.onCamerasUpdated?.((tid) => {
       if (tid === activeTempleIdRef.current) {
-        addLog("Camera configuration updated", tid);
+        showToast("Camera configuration updated");
       }
     });
     return () => {
@@ -480,7 +438,7 @@ function MainControlRoom() {
       u2?.();
       u3?.();
     };
-  }, [handleSignOut, handleResetCounters, addLog]);
+  }, [handleSignOut, handleResetCounters, showToast]);
 
   const handleUpdateCredentials = async (payload) => {
     const updatedUsername = await updateTempleCredentials(payload);
@@ -490,41 +448,23 @@ function MainControlRoom() {
     if (localStorage.getItem(SESSION_KEY)) {
       localStorage.setItem(SESSION_KEY, JSON.stringify(updatedSession));
     }
-    addLog(`Updated operator credentials (${updatedUsername})`);
     showToast("Temple operator credentials updated");
   };
 
   const handleToggleCameraEnabled = async (camId, enabled) => {
     if (!activeTempleId) return;
     await toggleTempleCamera(activeTempleId, camId, enabled);
-    addLog(`${enabled ? "Enabled" : "Paused"} channel ${camId}`);
   };
 
   const handleUpdateTempleCapacity = async (newCap) => {
     if (!activeTempleId) return;
     await updateTempleCapacity(activeTempleId, newCap);
-    addLog(`Updated maxCapacity -> ${newCap}`);
     showToast(`Capacity updated: ${newCap}`);
-  };
-
-  const handleUpdateCvSettings = async (patch) => {
-    if (!backendConfig) return;
-    const res = await fetch(`${backendConfig.httpUrl}/api/settings`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch)
-    });
-    if (res.ok) {
-      const updated = await res.json();
-      setCvSettings(updated);
-      showToast("CV engine settings updated");
-    }
   };
 
   const handleQuickDispatchGateAlert = async (alertPayload) => {
     if (!activeTempleId) return;
     await dispatchSecurityAlert(activeTempleId, { ...alertPayload, source: "manual" });
-    addLog(`Alert dispatched -> ${alertPayload.location}`);
     showToast(`Alert dispatched: ${alertPayload.location}`);
   };
 
@@ -551,21 +491,20 @@ function MainControlRoom() {
   const activeAlertsCount = alerts.filter((a) => a.status === "Active").length;
 
   const navItems = [
-    { id: "dashboard", label: "Live Dashboard", icon: LayoutDashboard },
+    { id: "dashboard", label: "Live Dashboard", icon: "temple" },
     {
       id: "slots",
       label: "Slots & Tickets",
-      icon: Ticket,
+      icon: "ticket",
       badge: tickets.filter((t) => t.status === "Checked-In").length || null
     },
     {
       id: "alerts",
       label: "Security Alerts",
-      icon: ShieldAlert,
+      icon: "securityGuard",
       badge: activeAlertsCount || null,
       alert: activeAlertsCount > 0
-    },
-    { id: "sync", label: "Cloud Sync & Log", icon: Cloud }
+    }
   ];
 
   return (
@@ -578,8 +517,8 @@ function MainControlRoom() {
         <div className="mx-auto flex max-w-[1900px] flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3.5">
             <div className="flex items-center gap-2.5 pr-3.5 border-r border-slate-200">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 text-blue-700">
-                <Building2 className="h-5 w-5" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 border border-blue-100">
+                <CustomIcon name="temple" className="h-7 w-7" />
               </div>
               <div className="leading-tight">
                 <div className="text-xs font-bold tracking-wide text-slate-900 uppercase">
@@ -591,17 +530,20 @@ function MainControlRoom() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-1.5">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-orange-500 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
-                  {effectiveTemple.code}
-                </span>
-                <span className="text-sm font-bold text-slate-900">
-                  {effectiveTemple.name}
-                </span>
-              </div>
-              <div className="mt-0.5 text-[10px] text-slate-500 font-mono">
-                temples/{effectiveTemple.id} • Operator: {authSession.username}
+            <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1.5">
+              <DiyaBadge className="h-8 w-8 shrink-0" />
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-orange-500 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                    {effectiveTemple.code}
+                  </span>
+                  <span className="text-sm font-bold text-slate-900">
+                    {effectiveTemple.name}
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[10px] text-slate-500 font-mono">
+                  temples/{effectiveTemple.id} • Operator: {authSession.username}
+                </div>
               </div>
             </div>
           </div>
@@ -635,9 +577,11 @@ function MainControlRoom() {
                   templeName: effectiveTemple.name
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition"
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition"
             >
-              <Sliders className="h-3.5 w-3.5" />
+              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/95">
+                <CustomIcon name="cctv" className="h-3.5 w-3.5" />
+              </span>
               Configure Cameras
             </button>
 
@@ -646,7 +590,7 @@ function MainControlRoom() {
               onClick={() => setCredModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-700 transition"
             >
-              <KeyRound className="h-3.5 w-3.5 text-orange-500" />
+              <CustomIcon name="padlock" className="h-4 w-4" />
               Credentials
             </button>
 
@@ -655,7 +599,7 @@ function MainControlRoom() {
               onClick={handleSignOut}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 transition"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <CustomIcon name="exit" className="h-4 w-4" />
               Sign Out
             </button>
           </div>
@@ -669,21 +613,28 @@ function MainControlRoom() {
             Operations Menu
           </div>
           {navItems.map((item) => {
-            const Icon = item.icon;
             const active = activePage === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setActivePage(item.id)}
-                className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition whitespace-nowrap ${
+                className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition whitespace-nowrap ${
                   active
                     ? "bg-blue-50 text-blue-700 border border-blue-200/80 shadow-sm"
                     : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent"
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? "text-blue-600" : "text-slate-400"}`} />
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                      active
+                        ? "border-blue-200 bg-white shadow-sm"
+                        : "border-slate-100 bg-slate-50"
+                    }`}
+                  >
+                    <CustomIcon name={item.icon} className="h-5 w-5 shrink-0" />
+                  </span>
                   {item.label}
                 </span>
                 {item.badge != null && (
@@ -701,8 +652,11 @@ function MainControlRoom() {
             );
           })}
 
-          <div className="hidden md:block mt-auto rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5 text-[10px] text-slate-600 space-y-1 font-mono">
-            <div className="font-bold text-blue-900 uppercase">Active Scope</div>
+          <div className="hidden md:block mt-auto rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5 text-[10px] text-slate-600 space-y-1.5 font-mono">
+            <div className="flex items-center gap-1.5 font-bold text-blue-900 uppercase">
+              <CustomIcon name="prayingHands" className="h-4 w-4" />
+              <span>Active Scope</span>
+            </div>
             <div className="text-blue-700 break-all">temples/{effectiveTemple.id}</div>
             <div className="text-slate-400 pt-0.5">Tools -&gt; Configure Cameras</div>
           </div>
@@ -734,32 +688,13 @@ function MainControlRoom() {
               temple={effectiveTemple}
               slots={slots}
               tickets={tickets}
-              onLogEvent={(m) => addLog(m, effectiveTemple.id)}
             />
-          ) : activePage === "alerts" ? (
+          ) : (
             <SecurityAlertsPage
               temple={effectiveTemple}
               summary={cvSummary}
               cameras={cvCameras}
               alerts={alerts}
-              onLogEvent={(m) => addLog(m, effectiveTemple.id)}
-            />
-          ) : (
-            <CloudSyncLogPage
-              temple={effectiveTemple}
-              wsConnected={wsConnected}
-              firestoreConnected={firestoreConnected}
-              autoCloudSync={autoCloudSync}
-              onToggleAutoSync={setAutoCloudSync}
-              onForceSyncNow={() => pushLiveStatusToFirestore(true)}
-              lastSyncTime={lastSyncTime}
-              syncWriteCount={syncWriteCount}
-              lastSyncedPayload={lastSyncedPayload}
-              cvSettings={cvSettings}
-              models={models}
-              openvinoAvailable={openvinoAvailable}
-              onUpdateCvSettings={handleUpdateCvSettings}
-              eventLogs={eventLogs}
             />
           )}
         </main>

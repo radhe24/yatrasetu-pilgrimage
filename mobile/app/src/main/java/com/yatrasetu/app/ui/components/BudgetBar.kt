@@ -19,16 +19,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.ui.theme.AmberTint
-import com.yatrasetu.app.ui.theme.CharcoalInk
 import com.yatrasetu.app.ui.theme.CrimsonTint
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.MarigoldAmber
-import com.yatrasetu.app.ui.theme.PureWhite
 import com.yatrasetu.app.ui.theme.SacredForestJade
 import com.yatrasetu.app.ui.theme.VermilionCrimson
-import com.yatrasetu.app.ui.theme.WarmLimestone
-import com.yatrasetu.app.ui.theme.WarmSlate
 
 @Composable
 fun BudgetBar(
@@ -50,8 +45,11 @@ fun BudgetBar(
 
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = PureWhite,
-        border = BorderStroke(1.dp, if (isCustomized) barColor.copy(alpha = 0.35f) else HairlineWarmStone),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (isCustomized) barColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant
+        ),
         shadowElevation = 3.dp,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -68,12 +66,12 @@ fun BudgetBar(
                     Text(
                         text = if (isCustomized) "CUSTOMIZED LIVE TOTAL" else "ESTIMATED TOTAL",
                         style = MaterialTheme.typography.labelMedium,
-                        color = WarmSlate
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = "₹$estimatedInr / ₹$maxBudgetInr",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -92,7 +90,7 @@ fun BudgetBar(
             LinearProgressIndicator(
                 progress = { ratio.coerceIn(0f, 1f) },
                 color = barColor,
-                trackColor = WarmLimestone,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(10.dp)

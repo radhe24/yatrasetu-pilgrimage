@@ -1,10 +1,9 @@
 package com.yatrasetu.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,40 +12,34 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ConfirmationNumber
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
-import com.yatrasetu.app.ui.theme.PureWhite
-import com.yatrasetu.app.ui.theme.RoyalViolet
-import com.yatrasetu.app.ui.theme.WarmSlate
+import androidx.compose.ui.unit.sp
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
 
 enum class TopLevelTab(
     val route: String,
     val label: String,
     val icon: ImageVector
 ) {
-    EXPLORE("explore", "Explore", Icons.Rounded.Explore),
-    SERVICES("services", "Services", Icons.Rounded.GridView),
-    AI_YATRA("ai_yatra", "Yatra Studio", Icons.Rounded.AutoAwesome),
-    MY_TRIPS("my_trips", "My Trips", Icons.Rounded.ConfirmationNumber)
+    HOME("explore", "Home", PilgrimIcons.MandirGopuram),
+    BOOKINGS("my_trips", "Trips", PilgrimIcons.DarshanPassTicket),
+    PLANNER("ai_yatra", "Planner", PilgrimIcons.DharmaCompass),
+    COMMUNITY("community", "Community", PilgrimIcons.CommunitySangha),
+    PROFILE("profile", "Profile", PilgrimIcons.PilgrimProfile)
 }
 
 @Composable
@@ -55,73 +48,71 @@ fun FloatingPillBottomBar(
     onTabSelected: (TopLevelTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Surface(
-            shape = RoundedCornerShape(30.dp),
-            color = PureWhite,
-            border = BorderStroke(1.dp, HairlineWarmStone),
-            shadowElevation = 14.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(
+                thickness = 0.8.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = 2.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TopLevelTab.entries.forEach { tab ->
                     val selected = currentRoute == tab.route
-                    val contentColor by animateColorAsState(
-                        targetValue = if (selected) PureWhite else WarmSlate,
-                        label = "navPillContent"
+                    val tint by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        label = "bottomNavTint"
                     )
+                    val interactionSource = remember { MutableInteractionSource() }
 
-                    Surface(
-                        onClick = { onTabSelected(tab) },
-                        shape = RoundedCornerShape(24.dp),
-                        color = Color.Transparent,
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 50.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .then(
-                                if (selected) {
-                                    Modifier.background(
-                                        Brush.horizontalGradient(
-                                            colors = listOf(DeepTempleTerracotta, RoyalViolet)
-                                        )
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
+                            .heightIn(min = 52.dp)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) { onTabSelected(tab) }
+                            .padding(vertical = 4.dp, horizontal = 1.dp)
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         ) {
-                            Icon(
+                            PilgrimIcon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
-                                tint = contentColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = contentColor,
-                                maxLines = 1
+                                tint = tint,
+                                alpha = if (selected) 1f else 0.72f,
+                                modifier = Modifier
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .size(22.dp)
                             )
                         }
+                        Text(
+                            text = tab.label,
+                            fontSize = 10.sp,
+                            softWrap = false,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

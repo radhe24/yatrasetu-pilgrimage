@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { CalendarClock, CheckCircle2, LogOut, Plus, Search, Ticket } from "lucide-react";
+import { CustomIcon } from "../components/AppIcons";
 import {
   issueTicket,
   saveTimeSlot,
@@ -7,7 +7,7 @@ import {
   transitionTicketStatus
 } from "../firebase/templeService";
 
-export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent }) {
+export default function SlotsTicketsPage({ temple, slots, tickets }) {
   const [slotForm, setSlotForm] = useState({
     id: null,
     label: "",
@@ -36,12 +36,21 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
       if (slotFilter !== "all" && t.slotId !== slotFilter) return false;
       if (statusFilter !== "all" && t.status !== statusFilter) return false;
       if (q) {
-        const hay = `${t.ticketCode || ""} ${t.pilgrimName || ""} ${t.phone || ""}`.toLowerCase();
+        const hay = `${t.ticketCode || ""} ${t.pilgrimName || ""} ${t.phone || ""} ${t.source || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
   }, [tickets, slotFilter, statusFilter, searchText]);
+
+  const totalBookedAcrossSlots = useMemo(
+    () => slots.reduce((acc, s) => acc + Number(s.bookedCount || 0), 0),
+    [slots]
+  );
+  const mobileTicketsCount = useMemo(
+    () => tickets.filter((t) => String(t.source || "").toLowerCase().includes("mobile")).length,
+    [tickets]
+  );
 
   const handleSaveSlot = async (e) => {
     e.preventDefault();
@@ -50,7 +59,6 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
     setFeedback({ msg: "", error: false });
     try {
       await saveTimeSlot(temple.id, slotForm, slotForm.id);
-      onLogEvent(`Saved time slot "${slotForm.label}"`);
       setSlotForm({ id: null, label: "", startTime: "08:00", endTime: "10:00", capacity: 200, status: "Open" });
       setFeedback({ msg: "Time slot saved.", error: false });
     } catch (err) {
@@ -64,7 +72,6 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
     setBusy(true);
     try {
       await seedStarterTimeSlots(temple.id, temple.maxCapacity);
-      onLogEvent("Initialized starter time slots");
       setFeedback({ msg: "Starter darshan slots created.", error: false });
     } catch (err) {
       setFeedback({ msg: err.message, error: true });
@@ -88,7 +95,6 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
         slotId: activeSlotId,
         slotLabel: slotObj?.label || activeSlotId
       });
-      onLogEvent(`Issued ticket ${res.ticketCode} (${ticketForm.partySize} devotee(s))`);
       setTicketForm((f) => ({ ...f, pilgrimName: "", phone: "", partySize: 1 }));
       setFeedback({ msg: `Issued ticket ${res.ticketCode}`, error: false });
     } catch (err) {
@@ -101,7 +107,6 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
   const handleTransition = async (ticket, nextStatus) => {
     try {
       await transitionTicketStatus(temple.id, ticket, nextStatus);
-      onLogEvent(`Ticket ${ticket.ticketCode} -> ${nextStatus}`);
     } catch (err) {
       setFeedback({ msg: err.message, error: true });
     }
@@ -110,13 +115,18 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">
-            Time Slots &amp; Ticketing — {temple.name}
-          </h2>
-          <p className="text-xs font-mono text-slate-500">
-            temples/{temple.id}/time_slots &amp; tickets
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
+            <CustomIcon name="ticket" className="h-7 w-7" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Time Slots &amp; Ticketing — {temple.name}
+            </h2>
+            <p className="text-xs font-mono text-slate-500">
+              temples/{temple.id}/time_slots &amp; tickets
+            </p>
+          </div>
         </div>
         {slots.length === 0 && (
           <button
@@ -143,11 +153,15 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
       )}
 
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Slots List */}
         <div className="lg:col-span-8 space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 px-0.5">
-            Configured Time Slots ({slots.length})
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Configured Time Slots ({slots.length}) · Total Booked: {totalBookedAcrossSlots}
+            </h3>
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+              Mobile App Tickets: {mobileTicketsCount}
+            </span>
+          </div>
           <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
             {slots.map((slot) => {
               const cap = Math.max(1, Number(slot.capacity || 1));
@@ -174,8 +188,8 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
                         {slot.status || "Open"}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500 font-mono">
-                      <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
+                    <div className="mt-1.5 flex items-center gap-2 text-xs text-slate-500 font-mono">
+                      <CustomIcon name="tasbih" className="h-4 w-4" />
                       {slot.startTime} – {slot.endTime}
                     </div>
                   </div>
@@ -215,12 +229,12 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
           </div>
         </div>
 
-        {/* Create/Edit Slot Form */}
         <form
           onSubmit={handleSaveSlot}
           className="lg:col-span-4 rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3.5 h-fit shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
         >
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2.5">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2.5">
+            <CustomIcon name="tasbih" className="h-5 w-5" />
             {slotForm.id ? "Update Time Slot" : "Add Time Slot"}
           </div>
           <input
@@ -299,15 +313,14 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
         </form>
       </div>
 
-      {/* Tickets Row */}
       <div className="grid gap-5 lg:grid-cols-12">
         <form
           onSubmit={handleIssueTicket}
           className="lg:col-span-4 rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3.5 h-fit shadow-[0_2px_10px_rgba(15,23,42,0.03)]"
         >
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800 border-b border-slate-100 pb-2.5">
-            <Ticket className="h-4 w-4 text-blue-600" />
-            Issue Ticket
+            <CustomIcon name="prayingHands" className="h-4 w-4" />
+            Issue Pilgrim Ticket
           </div>
 
           <div>
@@ -367,9 +380,9 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
           <button
             type="submit"
             disabled={busy || !slots.length || !ticketForm.pilgrimName.trim()}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 shadow-sm transition"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 shadow-sm transition"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <CustomIcon name="ticket" className="h-4 w-4" />
             Issue Ticket
           </button>
         </form>
@@ -380,16 +393,13 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
               Ticket Ledger ({filteredTickets.length}/{tickets.length})
             </h3>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-2" />
-                <input
-                  type="text"
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                  placeholder="Code or name..."
-                  className="rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs focus:border-blue-500 focus:bg-white focus:outline-none"
-                />
-              </div>
+              <input
+                type="text"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Search code or name..."
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs focus:border-blue-500 focus:bg-white focus:outline-none"
+              />
               <select
                 value={slotFilter}
                 onChange={(e) => setSlotFilter(e.target.value)}
@@ -441,7 +451,14 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
                         {t.ticketCode}
                       </td>
                       <td className="py-2.5 px-2.5">
-                        <div className="font-semibold text-slate-900">{t.pilgrimName}</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-slate-900">{t.pilgrimName}</span>
+                          {String(t.source || "").toLowerCase().includes("mobile") && (
+                            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[9px] font-bold uppercase text-indigo-700">
+                              Mobile App
+                            </span>
+                          )}
+                        </div>
                         {t.phone && <div className="text-[10px] text-slate-500">{t.phone}</div>}
                       </td>
                       <td className="py-2.5 px-2.5 text-slate-600">{t.slotLabel}</td>
@@ -466,8 +483,7 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
                             onClick={() => handleTransition(t, "Checked-In")}
                             className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
                           >
-                            <CheckCircle2 className="h-3 w-3" />
-                            Check In
+                            ✓ Check In
                           </button>
                         )}
                         {t.status === "Checked-In" && (
@@ -476,7 +492,6 @@ export default function SlotsTicketsPage({ temple, slots, tickets, onLogEvent })
                             onClick={() => handleTransition(t, "Exited")}
                             className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
                           >
-                            <LogOut className="h-3 w-3" />
                             Check Out
                           </button>
                         )}

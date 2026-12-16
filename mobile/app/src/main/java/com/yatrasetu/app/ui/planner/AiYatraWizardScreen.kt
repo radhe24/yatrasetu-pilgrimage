@@ -22,25 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DragIndicator
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.LocationCity
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -72,21 +58,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
-import com.yatrasetu.app.ui.theme.CharcoalInk
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.CoralSaffron
 import com.yatrasetu.app.ui.theme.CoralTint
 import com.yatrasetu.app.ui.theme.CrimsonTint
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.PureWhite
 import com.yatrasetu.app.ui.theme.RoyalViolet
 import com.yatrasetu.app.ui.theme.SacredForestJade
-import com.yatrasetu.app.ui.theme.TerracottaTint
 import com.yatrasetu.app.ui.theme.VermilionCrimson
-import com.yatrasetu.app.ui.theme.VioletTint
-import com.yatrasetu.app.ui.theme.WarmLimestone
-import com.yatrasetu.app.ui.theme.WarmSlate
 import kotlin.math.roundToInt
 
 private val OriginCities = listOf(
@@ -123,46 +104,22 @@ fun AiYatraWizardScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(PureWhite)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = VioletTint,
-                    border = BorderStroke(1.dp, RoyalViolet.copy(alpha = 0.28f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = RoyalViolet,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "INTERACTIVE DRAGGABLE YATRA STUDIO",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = RoyalViolet
-                        )
-                    }
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Yatra Studio",
+                    text = "Plan a Yatra",
                     style = MaterialTheme.typography.displayMedium,
-                    color = CharcoalInk
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Set your stop order by dragging temples, optimize on AWS Cloud, or jump straight into the draggable itinerary board.",
+                    text = "Pick your cities, drag stop order, and book your itinerary in one checkout.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = WarmSlate
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -171,8 +128,8 @@ fun AiYatraWizardScreen(
         item {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = PureWhite,
-                border = BorderStroke(1.dp, HairlineWarmStone),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shadowElevation = 3.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -180,25 +137,26 @@ fun AiYatraWizardScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("1. Starting City", style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                    Text("1. Starting City", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     OutlinedTextField(
                         value = input.originCity,
                         onValueChange = onOriginCitySelected,
                         label = { Text("Departure City (or pick below)") },
                         leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.LocationCity,
+                            PilgrimIcon(
+                                imageVector = PilgrimIcons.CityMandapam,
                                 contentDescription = null,
-                                tint = DeepTempleTerracotta
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
                             )
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = PureWhite,
-                            unfocusedContainerColor = WarmLimestone.copy(alpha = 0.5f),
-                            focusedBorderColor = DeepTempleTerracotta,
-                            unfocusedBorderColor = HairlineWarmStone
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -213,15 +171,15 @@ fun AiYatraWizardScreen(
                                 onClick = { onOriginCitySelected(city) },
                                 label = { Text(city) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = WarmLimestone,
-                                    selectedContainerColor = TerracottaTint,
-                                    selectedLabelColor = DeepTempleTerracotta
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.primary
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
                                     borderColor = Color.Transparent,
-                                    selectedBorderColor = DeepTempleTerracotta
+                                    selectedBorderColor = MaterialTheme.colorScheme.primary
                                 ),
                                 modifier = Modifier.heightIn(min = 42.dp)
                             )
@@ -250,12 +208,12 @@ fun AiYatraWizardScreen(
                 Text(
                     text = "2. Pick 2–4 Sacred Temples (${input.selectedTempleIds.size}/4)",
                     style = MaterialTheme.typography.titleMedium,
-                    color = CharcoalInk
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
                     text = "Tap to add/remove temples, then drag them in the route card above.",
                     style = MaterialTheme.typography.labelMedium,
-                    color = WarmSlate
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -264,14 +222,14 @@ fun AiYatraWizardScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = WarmLimestone,
-                    border = BorderStroke(1.dp, HairlineWarmStone),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Temples not loaded yet—tap 'Initialize YatraSetu Firestore Catalog' on Explore first.",
+                        text = "Temples are syncing from Firestore...",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
@@ -284,10 +242,10 @@ fun AiYatraWizardScreen(
                 Surface(
                     onClick = { onToggleTemple(temple.id) },
                     shape = RoundedCornerShape(20.dp),
-                    color = if (selected) TerracottaTint.copy(alpha = 0.55f) else PureWhite,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
                     border = BorderStroke(
                         1.dp,
-                        if (selected) DeepTempleTerracotta else HairlineWarmStone
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                     ),
                     shadowElevation = if (selected) 4.dp else 2.dp,
                     modifier = Modifier.fillMaxWidth()
@@ -311,21 +269,21 @@ fun AiYatraWizardScreen(
                             Text(
                                 text = temple.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = CharcoalInk,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${temple.city}, ${temple.state} · Hub ${temple.hubStation}",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = WarmSlate
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             LiveCrowdPulseBadge(liveCrowd = crowd)
                         }
                         if (selected) {
                             Surface(
                                 shape = CircleShape,
-                                color = DeepTempleTerracotta,
+                                color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(28.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -338,10 +296,10 @@ fun AiYatraWizardScreen(
                                 }
                             }
                         } else {
-                            Icon(
-                                imageVector = Icons.Rounded.RadioButtonUnchecked,
+                            PilgrimIcon(
+                                imageVector = PilgrimIcons.RadioUnselected,
                                 contentDescription = "Select",
-                                tint = WarmSlate,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -354,8 +312,8 @@ fun AiYatraWizardScreen(
         item {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = PureWhite,
-                border = BorderStroke(1.dp, HairlineWarmStone),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shadowElevation = 3.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -363,10 +321,10 @@ fun AiYatraWizardScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("3. Preferences & Budget", style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                    Text("3. Preferences & Budget", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Preferred Transport", style = MaterialTheme.typography.labelLarge, color = WarmSlate)
+                        Text("Preferred Transport", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -378,7 +336,7 @@ fun AiYatraWizardScreen(
                                     onClick = { onPreferredModeChange(mode) },
                                     label = { Text(mode) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = WarmLimestone,
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                         selectedContainerColor = JadeTint,
                                         selectedLabelColor = SacredForestJade
                                     ),
@@ -389,7 +347,7 @@ fun AiYatraWizardScreen(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Journey Pace", style = MaterialTheme.typography.labelLarge, color = WarmSlate)
+                        Text("Journey Pace", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -401,7 +359,7 @@ fun AiYatraWizardScreen(
                                     onClick = { onTravelPaceChange(pace) },
                                     label = { Text(pace) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = WarmLimestone,
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                         selectedContainerColor = CoralTint,
                                         selectedLabelColor = CoralSaffron
                                     ),
@@ -416,24 +374,24 @@ fun AiYatraWizardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Adult Pilgrims", style = MaterialTheme.typography.bodyLarge, color = CharcoalInk)
+                        Text("Adult Pilgrims", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = { onAdultsChange(input.adults - 1) },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Rounded.Remove, contentDescription = "Decrease")
+                                PilgrimIcon(PilgrimIcons.MinusLine, contentDescription = "Decrease", modifier = Modifier.size(20.dp))
                             }
                             Text(
                                 text = input.adults.toString(),
                                 style = MaterialTheme.typography.titleLarge,
-                                color = CharcoalInk
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             IconButton(
                                 onClick = { onAdultsChange(input.adults + 1) },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = "Increase")
+                                PilgrimIcon(PilgrimIcons.AddPlus, contentDescription = "Increase", modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -444,11 +402,11 @@ fun AiYatraWizardScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Senior Citizen Priority", style = MaterialTheme.typography.bodyLarge, color = CharcoalInk)
+                            Text("Senior Citizen Priority", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                             Text(
                                 text = "Prefers gentler transfers, lower berths & ground-floor stays",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = WarmSlate
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Switch(
@@ -463,11 +421,11 @@ fun AiYatraWizardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Max Total Budget", style = MaterialTheme.typography.bodyLarge, color = CharcoalInk)
+                            Text("Max Total Budget", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                             Text(
                                 text = "₹${input.maxBudgetInr}",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = DeepTempleTerracotta,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -479,9 +437,9 @@ fun AiYatraWizardScreen(
                             },
                             valueRange = 3000f..40000f,
                             colors = SliderDefaults.colors(
-                                thumbColor = DeepTempleTerracotta,
-                                activeTrackColor = DeepTempleTerracotta,
-                                inactiveTrackColor = WarmLimestone
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
                             )
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -492,9 +450,9 @@ fun AiYatraWizardScreen(
                                     onClick = { onBudgetChange(preset) },
                                     label = { Text("₹$preset") },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = WarmLimestone,
-                                        selectedContainerColor = TerracottaTint,
-                                        selectedLabelColor = DeepTempleTerracotta
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.primary
                                     ),
                                     modifier = Modifier.heightIn(min = 40.dp)
                                 )
@@ -531,7 +489,7 @@ fun AiYatraWizardScreen(
                     enabled = !uiState.isGenerating,
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = DeepTempleTerracotta,
+                        containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = PureWhite
                     ),
                     modifier = Modifier
@@ -547,10 +505,10 @@ fun AiYatraWizardScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text("Consulting AWS Yatra Optimizer...")
                     } else {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.TransportSpark,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -566,15 +524,15 @@ fun AiYatraWizardScreen(
                     shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(1.dp, RoyalViolet.copy(alpha = 0.6f)),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = PureWhite,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         contentColor = RoyalViolet
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 52.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.EditNote,
+                    PilgrimIcon(
+                        imageVector = PilgrimIcons.EditQuill,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
@@ -601,11 +559,12 @@ private fun DraggableTempleQueueCard(
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val rowHeightPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val cardBg = MaterialTheme.colorScheme.surface
 
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = PureWhite,
-        border = BorderStroke(1.dp, DeepTempleTerracotta.copy(alpha = 0.25f)),
+        color = cardBg,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
         shadowElevation = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -614,7 +573,7 @@ private fun DraggableTempleQueueCard(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(TerracottaTint.copy(alpha = 0.55f), PureWhite)
+                        colors = listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), cardBg)
                     )
                 )
         ) {
@@ -631,23 +590,23 @@ private fun DraggableTempleQueueCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Route,
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.YatraScrollMap,
                             contentDescription = null,
-                            tint = DeepTempleTerracotta,
-                            modifier = Modifier.size(18.dp)
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
                         )
                         Text(
                             text = "Drag to Reorder Stop Sequence",
                             style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    Surface(shape = RoundedCornerShape(50), color = PureWhite) {
+                    Surface(shape = RoundedCornerShape(50), color = cardBg) {
                         Text(
                             text = "${selectedIds.size} stops",
                             style = MaterialTheme.typography.labelMedium,
-                            color = DeepTempleTerracotta,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
@@ -657,7 +616,7 @@ private fun DraggableTempleQueueCard(
                 Text(
                     text = "$originCity → " + selectedIds.joinToString(" → ") { templeMap[it]?.city ?: it },
                     style = MaterialTheme.typography.labelMedium,
-                    color = WarmSlate,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -668,10 +627,10 @@ private fun DraggableTempleQueueCard(
                         val isDragging = draggingIndex == index
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = PureWhite,
+                            color = cardBg,
                             border = BorderStroke(
                                 1.dp,
-                                if (isDragging) DeepTempleTerracotta else HairlineWarmStone
+                                if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                             ),
                             shadowElevation = if (isDragging) 10.dp else 1.dp,
                             modifier = Modifier
@@ -690,10 +649,10 @@ private fun DraggableTempleQueueCard(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DragIndicator,
+                                PilgrimIcon(
+                                    imageVector = PilgrimIcons.DragGrip,
                                     contentDescription = "Drag to reorder",
-                                    tint = if (isDragging) DeepTempleTerracotta else WarmSlate,
+                                    tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
                                         .size(28.dp)
                                         .pointerInput(selectedIds.size, index) {
@@ -730,7 +689,7 @@ private fun DraggableTempleQueueCard(
 
                                 Surface(
                                     shape = CircleShape,
-                                    color = TerracottaTint,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
                                     modifier = Modifier.size(26.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -738,7 +697,7 @@ private fun DraggableTempleQueueCard(
                                             text = "${index + 1}",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = DeepTempleTerracotta
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
@@ -747,14 +706,14 @@ private fun DraggableTempleQueueCard(
                                     Text(
                                         text = temple?.city ?: templeId,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = CharcoalInk,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = temple?.name ?: "Sacred Shrine",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = WarmSlate,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -765,8 +724,8 @@ private fun DraggableTempleQueueCard(
                                     enabled = index > 0,
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ArrowUpward,
+                                    PilgrimIcon(
+                                        imageVector = PilgrimIcons.ArrowUp,
                                         contentDescription = "Move up",
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -776,8 +735,8 @@ private fun DraggableTempleQueueCard(
                                     enabled = index < selectedIds.lastIndex,
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ArrowDownward,
+                                    PilgrimIcon(
+                                        imageVector = PilgrimIcons.ArrowDown,
                                         contentDescription = "Move down",
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -786,10 +745,10 @@ private fun DraggableTempleQueueCard(
                                     onClick = { onRemove(templeId) },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
+                                    PilgrimIcon(
+                                        imageVector = PilgrimIcons.CloseCross,
                                         contentDescription = "Remove stop",
-                                        tint = WarmSlate,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

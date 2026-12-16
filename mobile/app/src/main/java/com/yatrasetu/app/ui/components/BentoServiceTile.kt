@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,9 +23,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.yatrasetu.app.ui.theme.CharcoalInk
-import com.yatrasetu.app.ui.theme.PureWhite
-import com.yatrasetu.app.ui.theme.WarmSlate
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
 
 @Composable
 fun BentoServiceTile(
@@ -41,10 +37,11 @@ fun BentoServiceTile(
     modifier: Modifier = Modifier,
     featured: Boolean = false
 ) {
+    val cardBg = MaterialTheme.colorScheme.surface
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = PureWhite,
+        color = cardBg,
         border = BorderStroke(1.dp, tint.copy(alpha = if (featured) 0.24f else 0.16f)),
         shadowElevation = if (featured) 4.dp else 2.dp,
         modifier = modifier.heightIn(min = if (featured) 112.dp else 94.dp)
@@ -56,7 +53,7 @@ fun BentoServiceTile(
                     Brush.verticalGradient(
                         colors = listOf(
                             tintBg.copy(alpha = if (featured) 0.55f else 0.35f),
-                            PureWhite
+                            cardBg
                         )
                     )
                 )
@@ -78,17 +75,17 @@ fun BentoServiceTile(
                         border = BorderStroke(1.dp, tint.copy(alpha = 0.2f)),
                         modifier = Modifier.size(if (featured) 42.dp else 36.dp)
                     ) {
-                        Icon(
+                        PilgrimIcon(
                             imageVector = icon,
                             contentDescription = title,
                             tint = tint,
-                            modifier = Modifier.padding(if (featured) 9.dp else 8.dp)
+                            modifier = Modifier.padding(if (featured) 7.dp else 6.dp)
                         )
                     }
 
                     if (featured) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.ArrowForward,
                             contentDescription = null,
                             tint = tint,
                             modifier = Modifier.size(18.dp)
@@ -101,14 +98,14 @@ fun BentoServiceTile(
                         text = title,
                         style = if (featured) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelMedium,
-                        color = WarmSlate,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

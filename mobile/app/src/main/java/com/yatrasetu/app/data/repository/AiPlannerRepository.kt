@@ -86,6 +86,12 @@ class AiPlannerRepository(
         )
     }
 
+    suspend fun advanceBookingStage(current: BookingRecord): Result<BookingRecord> =
+        bookingRepository.advanceBookingStage(current)
+
+    suspend fun cancelBooking(bookingId: String): Result<Unit> =
+        bookingRepository.cancelBooking(bookingId)
+
     suspend fun saveCompleteYatra(
         uid: String,
         userName: String,
@@ -119,20 +125,82 @@ class AiPlannerRepository(
             return Result.failure(saveTripResult.exceptionOrNull() ?: Exception("Failed to save trip."))
         }
 
-        // Also issue passes for legs if user saves the complete Yatra
+        return Result.success(trip)
+    }
+
+    fun buildCartItemsFromPlan(
+        uid: String,
+        tripId: String,
+        request: LambdaPlanRequest,
+        plan: LambdaPlanResponse
+    ): List<com.yatrasetu.app.domain.model.BookingCartItem> {
+        val now = System.currentTimeMillis()
+        val pax = request.adults.coerceAtLeast(1)
+        val items = mutableListOf<com.yatrasetu.app.domain.model.BookingCartItem>()
         plan.days.forEach { day ->
-            day.legs.forEach { leg ->
-                bookItineraryLeg(
+            day.legs.forEachIndexed { legIdx, leg ->
+                val svc = ServiceType.fromCode(leg.legType)
+                val unit = (leg.costInr / pax).coerceAtLeast(0)
+                val defaults = defaultDetailsForLeg(svc, request, day.dayNumber, leg)
+                items += com.yatrasetu.app.domain.model.BookingCartItem(
+                    itemId = "TRIP-${tripId.takeLast(6)}-D${day.dayNumber}-$legIdx",
                     uid = uid,
-                    userName = userName,
-                    travelDate = "${plan.recommendedDates} (Day ${day.dayNumber})".trim(),
-                    adults = request.adults,
+                    templeId = leg.inventoryDocId.orEmpty(),
+                    serviceType = svc.code,
+                    title = leg.title,
+                    subtitle = leg.subtitle,
+                    travelDate = "${plan.recommendedDates} · Day ${day.dayNumber}".trim(),
+                    slotTime = leg.durationMins?.let { "${it}m leg" } ?: "Scheduled",
+                    quantity = pax,
                     hasSeniors = request.hasSeniors,
-                    leg = leg
+                    unitPriceInr = unit,
+                    totalPriceInr = leg.costInr.coerceAtLeast(0),
+                    serviceDetails = defaults,
+                    sourceTripId = tripId,
+                    createdAt = now + (day.dayNumber * 10L) + legIdx
                 )
             }
         }
+        return items
+    }
 
-        return Result.success(trip)
+    private fun defaultDetailsForLeg(
+        svc: ServiceType,
+        request: LambdaPlanRequest,
+        dayNumber: Int,
+        leg: LambdaTripLeg
+    ): Map<String, String> = when (svc) {
+        ServiceType.TRAIN -> mapOf(
+            "Boarding Station" to request.originCity,
+            "Class" to "3A (AC 3 Tier)",
+            "Quota" to if (request.hasSeniors) "Senior Citizen" else "General",
+            "Berth Preference" to if (request.hasSeniors) "Lower Berth" else "Side Lower"
+        )
+        ServiceType.FLIGHT -> mapOf(
+            "Cabin" to "Economy",
+            "Baggage" to "15 kg Check-in + 7 kg Cabin",
+            "Meal" to "Satvik / Veg Meal",
+            "Seat" to "Window"
+        )
+        ServiceType.BUS -> mapOf(
+            "Boarding Point" to "${request.originCity} Main Bus Terminal",
+            "Deck" to if (request.hasSeniors) "Lower Sleeper" else "AC Seater Window",
+            "Amenities" to "Charging Point · Live GPS"
+        )
+        ServiceType.STAY -> mapOf(
+            "Room Type" to "Deluxe Family AC Room",
+            "Check-in" to "12:00 PM (Day $dayNumber)",
+            "Preference" to "Pure Veg · Early Check-in"
+        )
+        ServiceType.CAB -> mapOf(
+            "Pickup" to "${request.originCity} / Previous Stop",
+            "Drop" to leg.title,
+            "Vehicle" to if (request.hasSeniors) "Innova / Sedan AC" else "Sedan AC"
+        )
+        ServiceType.DARSHAN -> mapOf(
+            "Darshan Queue" to if (request.hasSeniors) "Senior Priority Queue" else "Special Entry",
+            "Prasadam" to "1 Laddu Box Included",
+            "Note" to leg.pilgrimTip.ifBlank { "Carry Govt Photo ID" }
+        )
     }
 }

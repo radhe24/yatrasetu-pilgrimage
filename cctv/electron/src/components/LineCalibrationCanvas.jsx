@@ -1,5 +1,4 @@
 import React, { useRef, useState } from "react";
-import { RefreshCw } from "lucide-react";
 
 export default function LineCalibrationCanvas({
   duty,
@@ -45,8 +44,7 @@ export default function LineCalibrationCanvas({
           disabled={loadingSnapshot}
           className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50 transition shadow-sm"
         >
-          <RefreshCw className={`h-3 w-3 ${loadingSnapshot ? "animate-spin" : ""}`} />
-          {snapshotUrl ? "Refresh Frame" : "Grab Frame"}
+          {loadingSnapshot ? "Grabbing..." : snapshotUrl ? "↻ Refresh Frame" : "↻ Grab Frame"}
         </button>
       </div>
 

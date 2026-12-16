@@ -1,6 +1,9 @@
 package com.yatrasetu.app.ui.components
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,14 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -45,37 +41,38 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yatrasetu.app.data.repository.BookingRepository
+import com.yatrasetu.app.ui.icons.PilgrimAssetImage
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.AmberTint
-import com.yatrasetu.app.ui.theme.CharcoalInk
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.MarigoldAmber
-import com.yatrasetu.app.ui.theme.PureAlabaster
 import com.yatrasetu.app.ui.theme.SacredForestJade
-import com.yatrasetu.app.ui.theme.TerracottaTint
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
-import com.yatrasetu.app.ui.theme.WarmSlate
 
 data class UpiAppOption(
     val id: String,
     val displayName: String,
     val shortBadge: String,
+    val assetFileName: String,
     val subtitle: String,
     val packageName: String,
     val fallbackScheme: String,
+    val suggestedVpaSuffix: String,
     val accentColor: Color,
     val badgeBg: Color
 )
 
-private val FeaturedUpiApps = listOf(
+val FeaturedUpiApps: List<UpiAppOption> = listOf(
     UpiAppOption(
         id = "phonepe",
         displayName = "PhonePe",
         shortBadge = "Pe",
-        subtitle = "Open PhonePe",
+        assetFileName = "phonepay.webp",
+        subtitle = "Instant UPI · @ybl",
         packageName = "com.phonepe.app",
         fallbackScheme = "phonepe://",
+        suggestedVpaSuffix = "@ybl",
         accentColor = Color(0xFF5F259F),
         badgeBg = Color(0xFFF3E8FF)
     ),
@@ -83,9 +80,11 @@ private val FeaturedUpiApps = listOf(
         id = "gpay",
         displayName = "Google Pay",
         shortBadge = "GPay",
-        subtitle = "Open GPay",
+        assetFileName = "gpay.webp",
+        subtitle = "UPI Intent · GPay",
         packageName = "com.google.android.apps.nbu.paisa.user",
         fallbackScheme = "tez://upi/",
+        suggestedVpaSuffix = "@okaxis",
         accentColor = Color(0xFF1A73E8),
         badgeBg = Color(0xFFE8F0FE)
     ),
@@ -93,9 +92,11 @@ private val FeaturedUpiApps = listOf(
         id = "paytm",
         displayName = "Paytm",
         shortBadge = "Py",
-        subtitle = "Open Paytm",
+        assetFileName = "paytm.webp",
+        subtitle = "Paytm UPI · @ptsbi",
         packageName = "net.one97.paytm",
         fallbackScheme = "paytmmp://",
+        suggestedVpaSuffix = "@paytm",
         accentColor = Color(0xFF0077B6),
         badgeBg = Color(0xFFE0F4FF)
     ),
@@ -103,9 +104,11 @@ private val FeaturedUpiApps = listOf(
         id = "bhim",
         displayName = "BHIM UPI",
         shortBadge = "BH",
-        subtitle = "Open BHIM",
+        assetFileName = "bhim.webp",
+        subtitle = "NPCI BHIM · @upi",
         packageName = "in.org.npci.upiapp",
         fallbackScheme = "upi://",
+        suggestedVpaSuffix = "@upi",
         accentColor = Color(0xFFE65100),
         badgeBg = Color(0xFFFFF3E0)
     )
@@ -116,8 +119,8 @@ data class DiscoveredUpiApp(
     val packageName: String
 )
 
-private sealed interface UpiRedirectStatus {
-    data class Redirected(val message: String) : UpiRedirectStatus
+sealed interface UpiRedirectStatus {
+    data class Redirected(val message: String, val appName: String) : UpiRedirectStatus
     data class NotInstalled(val appName: String, val packageName: String) : UpiRedirectStatus
     data class NoAppsAvailable(val message: String) : UpiRedirectStatus
 }
@@ -125,6 +128,9 @@ private sealed interface UpiRedirectStatus {
 @Composable
 fun UpiRedirectSection(
     amountInr: Int,
+    paymentId: String = "PILGRIM",
+    payeeNumber: String = BookingRepository.MERCHANT_UPI_NUMBER,
+    onUpiLaunched: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (amountInr <= 0) return
@@ -142,13 +148,13 @@ fun UpiRedirectSection(
 
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = WarmSandstoneIvory,
-        border = BorderStroke(1.dp, HairlineWarmStone),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -161,46 +167,45 @@ fun UpiRedirectSection(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = TerracottaTint,
-                        modifier = Modifier.size(32.dp)
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(34.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.UpiWallet,
                             contentDescription = null,
-                            tint = DeepTempleTerracotta,
-                            modifier = Modifier.padding(6.dp)
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(5.dp)
                         )
                     }
                     Column {
                         Text(
                             text = "Pay via UPI App",
                             style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Direct redirect · No VPA required",
+                            text = "Linked UPI Mobile: +91 $payeeNumber",
                             style = MaterialTheme.typography.labelMedium,
-                            color = WarmSlate
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = TerracottaTint,
-                    border = BorderStroke(1.dp, DeepTempleTerracotta.copy(alpha = 0.25f))
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = "₹$amountInr",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = DeepTempleTerracotta,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
 
-            // 2x2 Grid: PhonePe, Google Pay, Paytm, BHIM
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FeaturedUpiApps.chunked(2).forEach { rowApps ->
                     Row(
@@ -214,7 +219,17 @@ fun UpiRedirectSection(
                                 app = app,
                                 isInstalled = isInstalled,
                                 onClick = {
-                                    status = redirectToSpecificUpiApp(context, app)
+                                    val result = redirectToSpecificUpiApp(
+                                        context = context,
+                                        app = app,
+                                        amountInr = amountInr,
+                                        paymentId = paymentId,
+                                        payeeNumber = payeeNumber
+                                    )
+                                    status = result
+                                    if (result is UpiRedirectStatus.Redirected) {
+                                        onUpiLaunched?.invoke(app.displayName)
+                                    }
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -223,13 +238,12 @@ fun UpiRedirectSection(
                 }
             }
 
-            // Any additional UPI apps detected on the device
             if (extraInstalledApps.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Other Installed UPI Apps",
                         style = MaterialTheme.typography.labelMedium,
-                        color = WarmSlate
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     extraInstalledApps.chunked(2).forEach { rowExtras ->
                         Row(
@@ -239,11 +253,23 @@ fun UpiRedirectSection(
                             rowExtras.forEach { extra ->
                                 Surface(
                                     onClick = {
-                                        status = redirectToPackage(context, extra.packageName, extra.label)
+                                        val result = redirectToPackageWithUpi(
+                                            context = context,
+                                            packageName = extra.packageName,
+                                            appName = extra.label,
+                                            amountInr = amountInr,
+                                            paymentId = paymentId,
+                                            payeeNumber = payeeNumber,
+                                            upiId = "$payeeNumber@ybl"
+                                        )
+                                        status = result
+                                        if (result is UpiRedirectStatus.Redirected) {
+                                            onUpiLaunched?.invoke(extra.label)
+                                        }
                                     },
                                     shape = RoundedCornerShape(14.dp),
-                                    color = PureAlabaster,
-                                    border = BorderStroke(1.dp, HairlineWarmStone),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
@@ -256,15 +282,15 @@ fun UpiRedirectSection(
                                         Text(
                                             text = extra.label,
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = CharcoalInk,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                        PilgrimIcon(
+                                            imageVector = PilgrimIcons.OpenExternal,
                                             contentDescription = "Open ${extra.label}",
-                                            tint = DeepTempleTerracotta,
+                                            tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -278,147 +304,165 @@ fun UpiRedirectSection(
                 }
             }
 
-            // All UPI Apps Chooser CTA
             OutlinedButton(
                 onClick = {
-                    status = openAllUpiAppsChooser(context)
+                    val result = openAllUpiAppsChooser(
+                        context = context,
+                        amountInr = amountInr,
+                        paymentId = paymentId,
+                        payeeNumber = payeeNumber
+                    )
+                    status = result
+                    if (result is UpiRedirectStatus.Redirected) {
+                        onUpiLaunched?.invoke("UPI App")
+                    }
                 },
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, DeepTempleTerracotta),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = PureAlabaster,
-                    contentColor = DeepTempleTerracotta
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Apps,
+                PilgrimIcon(
+                    imageVector = PilgrimIcons.AppsGrid,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "All UPI Apps",
+                    text = "Pay via Any UPI App ($payeeNumber)",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            // Feedback Banner
-            when (val currentStatus = status) {
-                is UpiRedirectStatus.Redirected -> {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = JadeTint,
-                        border = BorderStroke(1.dp, SacredForestJade.copy(alpha = 0.3f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = SacredForestJade,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = currentStatus.message,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = SacredForestJade
-                            )
-                        }
-                    }
-                }
+            UpiStatusBanner(context = context, status = status, onOpenChooser = {
+                status = openAllUpiAppsChooser(context, amountInr, paymentId, payeeNumber)
+            })
+        }
+    }
+}
 
-                is UpiRedirectStatus.NotInstalled -> {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = AmberTint,
-                        border = BorderStroke(1.dp, MarigoldAmber.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Info,
-                                    contentDescription = null,
-                                    tint = MarigoldAmber,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "${currentStatus.appName} is not installed on this device.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = CharcoalInk
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { openPlayStoreForPackage(context, currentStatus.packageName) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 40.dp)
-                                ) {
-                                    Text("Play Store", style = MaterialTheme.typography.labelMedium)
-                                }
-                                OutlinedButton(
-                                    onClick = { status = openAllUpiAppsChooser(context) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 40.dp)
-                                ) {
-                                    Text("Other UPI Apps", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        }
-                    }
+@Composable
+fun UpiStatusBanner(
+    context: Context,
+    status: UpiRedirectStatus?,
+    onOpenChooser: () -> Unit
+) {
+    when (status) {
+        is UpiRedirectStatus.Redirected -> {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = JadeTint,
+                border = BorderStroke(1.dp, SacredForestJade.copy(alpha = 0.3f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PilgrimIcon(
+                        imageVector = PilgrimIcons.CheckMark,
+                        contentDescription = null,
+                        tint = SacredForestJade,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = status.message,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = SacredForestJade
+                    )
                 }
-
-                is UpiRedirectStatus.NoAppsAvailable -> {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = AmberTint,
-                        border = BorderStroke(1.dp, MarigoldAmber.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = MarigoldAmber,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = currentStatus.message,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = CharcoalInk
-                            )
-                        }
-                    }
-                }
-
-                null -> Unit
             }
         }
+
+        is UpiRedirectStatus.NotInstalled -> {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AmberTint,
+                border = BorderStroke(1.dp, MarigoldAmber.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.InfoChakra,
+                            contentDescription = null,
+                            tint = MarigoldAmber,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "${status.appName} is not installed. Number 9381254685 copied to clipboard.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { openPlayStoreForPackage(context, status.packageName) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 40.dp)
+                        ) {
+                            Text("Play Store", style = MaterialTheme.typography.labelMedium)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenChooser,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 40.dp)
+                        ) {
+                            Text("Other UPI Apps", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+
+        is UpiRedirectStatus.NoAppsAvailable -> {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = AmberTint,
+                border = BorderStroke(1.dp, MarigoldAmber.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PilgrimIcon(
+                        imageVector = PilgrimIcons.InfoChakra,
+                        contentDescription = null,
+                        tint = MarigoldAmber,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = status.message,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+
+        null -> Unit
     }
 }
 
@@ -432,8 +476,8 @@ private fun UpiAppTile(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = PureAlabaster,
-        border = BorderStroke(1.dp, HairlineWarmStone),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 1.dp,
         modifier = modifier.heightIn(min = 58.dp)
     ) {
@@ -442,25 +486,42 @@ private fun UpiAppTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(app.badgeBg),
-                contentAlignment = Alignment.Center
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.size(36.dp)
             ) {
-                Text(
-                    text = app.shortBadge,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = app.accentColor
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    PilgrimAssetImage(
+                        fileName = app.assetFileName,
+                        contentDescription = app.displayName,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(app.badgeBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = app.shortBadge,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = app.accentColor
+                            )
+                        }
+                    }
+                }
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = app.displayName,
                     style = MaterialTheme.typography.labelLarge,
-                    color = CharcoalInk,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -468,7 +529,7 @@ private fun UpiAppTile(
                 Text(
                     text = if (isInstalled) "Installed · Tap" else app.subtitle,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isInstalled) SacredForestJade else WarmSlate,
+                    color = if (isInstalled) SacredForestJade else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -477,7 +538,31 @@ private fun UpiAppTile(
     }
 }
 
-private fun isPackageLaunchable(context: Context, packageName: String): Boolean {
+fun buildUpiPaymentUri(
+    amountInr: Int,
+    paymentId: String,
+    upiId: String = BookingRepository.MERCHANT_UPI_ID,
+    payeeName: String = "Pilgrim Travel",
+    note: String = "Pilgrim Booking $paymentId"
+): Uri = Uri.Builder()
+    .scheme("upi")
+    .authority("pay")
+    .appendQueryParameter("pa", upiId)
+    .appendQueryParameter("pn", payeeName)
+    .appendQueryParameter("tr", paymentId)
+    .appendQueryParameter("tn", note)
+    .appendQueryParameter("am", "$amountInr.00")
+    .appendQueryParameter("cu", "INR")
+    .build()
+
+fun copyNumberToClipboard(context: Context, number: String = BookingRepository.MERCHANT_UPI_NUMBER) {
+    runCatching {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Pilgrim UPI Number", number))
+    }
+}
+
+fun isPackageLaunchable(context: Context, packageName: String): Boolean {
     return try {
         context.packageManager.getLaunchIntentForPackage(packageName) != null
     } catch (_: Exception) {
@@ -485,7 +570,7 @@ private fun isPackageLaunchable(context: Context, packageName: String): Boolean 
     }
 }
 
-private fun discoverInstalledUpiApps(context: Context): List<DiscoveredUpiApp> {
+fun discoverInstalledUpiApps(context: Context): List<DiscoveredUpiApp> {
     val pm = context.packageManager
     val upiQueryIntent = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay"))
     val resolved = try {
@@ -509,96 +594,316 @@ private fun discoverInstalledUpiApps(context: Context): List<DiscoveredUpiApp> {
     }.distinctBy { it.packageName }
 }
 
-private fun redirectToSpecificUpiApp(context: Context, app: UpiAppOption): UpiRedirectStatus {
-    return redirectToPackage(
+fun redirectToSpecificUpiApp(
+    context: Context,
+    app: UpiAppOption,
+    amountInr: Int,
+    paymentId: String,
+    payeeNumber: String = BookingRepository.MERCHANT_UPI_NUMBER,
+    customUpiId: String? = null
+): UpiRedirectStatus {
+    val resolvedUpiId = customUpiId?.takeIf { it.contains("@") }
+        ?: "$payeeNumber${app.suggestedVpaSuffix}"
+    return redirectToPackageWithUpi(
         context = context,
         packageName = app.packageName,
         appName = app.displayName,
+        amountInr = amountInr,
+        paymentId = paymentId,
+        payeeNumber = payeeNumber,
+        upiId = resolvedUpiId,
         fallbackScheme = app.fallbackScheme
     )
 }
 
-private fun redirectToPackage(
+fun redirectToPackageWithUpi(
     context: Context,
     packageName: String,
     appName: String,
+    amountInr: Int,
+    paymentId: String,
+    payeeNumber: String = BookingRepository.MERCHANT_UPI_NUMBER,
+    upiId: String = BookingRepository.MERCHANT_UPI_ID,
     fallbackScheme: String? = null
 ): UpiRedirectStatus {
+    copyNumberToClipboard(context, payeeNumber)
     val pm = context.packageManager
-    val launchIntent = pm.getLaunchIntentForPackage(packageName)
-    if (launchIntent != null) {
-        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try {
-            context.startActivity(launchIntent)
-            UpiRedirectStatus.Redirected("Redirecting to $appName...")
-        } catch (_: ActivityNotFoundException) {
-            UpiRedirectStatus.NotInstalled(appName, packageName)
+    val payUri = buildUpiPaymentUri(
+        amountInr = amountInr,
+        paymentId = paymentId,
+        upiId = upiId
+    )
+
+    // 1. Prefer targeted UPI ACTION_VIEW intent pre-filled with ₹amount & 9381254685
+    val upiIntent = Intent(Intent.ACTION_VIEW, payUri).apply {
+        setPackage(packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (upiIntent.resolveActivity(pm) != null) {
+        val launched = runCatching { context.startActivity(upiIntent) }
+        if (launched.isSuccess) {
+            return UpiRedirectStatus.Redirected(
+                message = "Opened $appName to pay ₹$amountInr to $payeeNumber ($upiId).",
+                appName = appName
+            )
         }
     }
 
+    // 2. Fallback to app-specific scheme
     if (!fallbackScheme.isNullOrBlank()) {
         val schemeIntent = Intent(Intent.ACTION_VIEW, Uri.parse(fallbackScheme)).apply {
             setPackage(packageName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (schemeIntent.resolveActivity(pm) != null) {
-            return try {
-                context.startActivity(schemeIntent)
-                UpiRedirectStatus.Redirected("Redirecting to $appName...")
-            } catch (_: ActivityNotFoundException) {
-                UpiRedirectStatus.NotInstalled(appName, packageName)
+            val launched = runCatching { context.startActivity(schemeIntent) }
+            if (launched.isSuccess) {
+                return UpiRedirectStatus.Redirected(
+                    message = "Opened $appName ($payeeNumber copied to clipboard).",
+                    appName = appName
+                )
             }
+        }
+    }
+
+    // 3. Fallback to package launcher
+    val launchIntent = pm.getLaunchIntentForPackage(packageName)
+    if (launchIntent != null) {
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(launchIntent)
+            UpiRedirectStatus.Redirected(
+                message = "Opened $appName · Mobile $payeeNumber copied to clipboard.",
+                appName = appName
+            )
+        } catch (_: ActivityNotFoundException) {
+            UpiRedirectStatus.NotInstalled(appName, packageName)
         }
     }
 
     return UpiRedirectStatus.NotInstalled(appName, packageName)
 }
 
-private fun openAllUpiAppsChooser(context: Context): UpiRedirectStatus {
-    val pm = context.packageManager
-    // Pure upi://pay redirect without any VPA (no pa= parameter)
-    val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay")).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+data class UpiParsedResult(
+    val isSuccess: Boolean,
+    val status: String,
+    val txnRef: String,
+    val message: String
+)
+
+fun parseUpiActivityResult(resultCode: Int, data: Intent?): UpiParsedResult {
+    val responseStr = data?.getStringExtra("response")
+    val explicitStatus = data?.getStringExtra("Status") ?: data?.getStringExtra("status")
+    val explicitTxnRef = data?.getStringExtra("ApprovalRefNo")
+        ?: data?.getStringExtra("txnRef")
+        ?: data?.getStringExtra("txnId")
+    return parseUpiPaymentResponse(
+        resultCode = resultCode,
+        responseString = responseStr,
+        explicitStatus = explicitStatus,
+        explicitTxnRef = explicitTxnRef
+    )
+}
+
+fun parseUpiPaymentResponse(
+    resultCode: Int,
+    responseString: String?,
+    explicitStatus: String? = null,
+    explicitTxnRef: String? = null
+): UpiParsedResult {
+    val params = buildMap<String, String> {
+        if (!responseString.isNullOrBlank()) {
+            responseString.split("&").forEach { pair ->
+                val idx = pair.indexOf('=')
+                if (idx > 0) {
+                    val key = pair.substring(0, idx).trim().lowercase()
+                    val value = pair.substring(idx + 1).trim()
+                    val decoded = runCatching { java.net.URLDecoder.decode(value, "UTF-8") }
+                        .getOrDefault(value)
+                    put(key, decoded)
+                }
+            }
+        }
     }
 
-    val handlers = discoverInstalledUpiApps(context)
-    if (handlers.isEmpty() && upiIntent.resolveActivity(pm) == null) {
-        return UpiRedirectStatus.NoAppsAvailable(
-            "No UPI app is installed on this device. Install PhonePe, Google Pay, Paytm, or BHIM to continue."
+    val rawStatus = (params["status"] ?: explicitStatus ?: "").trim().uppercase()
+    val respCode = (params["responsecode"] ?: "").trim()
+    val txnRef = (
+        params["approvalrefno"]
+            ?: params["txnref"]
+            ?: params["txnid"]
+            ?: explicitTxnRef
+            ?: ""
+        ).trim()
+
+    if (resultCode == Activity.RESULT_OK &&
+        (rawStatus == "SUCCESS" || rawStatus == "COMPLETED" || respCode == "00")
+    ) {
+        return UpiParsedResult(
+            isSuccess = true,
+            status = "SUCCESS",
+            txnRef = txnRef,
+            message = "UPI payment verified ($rawStatus)."
         )
     }
 
+    if (rawStatus == "SUBMITTED" || rawStatus == "PENDING") {
+        return UpiParsedResult(
+            isSuccess = false,
+            status = "PENDING",
+            txnRef = txnRef,
+            message = "Payment is pending bank confirmation. Tickets are NOT confirmed yet."
+        )
+    }
+
+    if (rawStatus == "FAILURE" || rawStatus == "FAILED" || rawStatus == "DECLINED" ||
+        resultCode == Activity.RESULT_CANCELED
+    ) {
+        return UpiParsedResult(
+            isSuccess = false,
+            status = "FAILED",
+            txnRef = txnRef,
+            message = "Payment was cancelled or declined in the UPI app. Tickets were NOT confirmed."
+        )
+    }
+
+    return UpiParsedResult(
+        isSuccess = false,
+        status = rawStatus.ifBlank { "UNVERIFIED" },
+        txnRef = txnRef,
+        message = "Payment status could not be verified (${rawStatus.ifBlank { "NO_RESPONSE" }}). Tickets were NOT confirmed."
+    )
+}
+
+/**
+ * Builds an activity-result-compatible Intent (WITHOUT FLAG_ACTIVITY_NEW_TASK) that opens the
+ * chosen UPI app's payment screen pre-filled with ₹amountInr and payeeNumber / upiId.
+ */
+fun buildDirectUpiPaymentActivityIntent(
+    context: Context,
+    app: UpiAppOption?,
+    amountInr: Int,
+    paymentId: String,
+    payeeNumber: String = BookingRepository.MERCHANT_UPI_NUMBER,
+    customUpiId: String = BookingRepository.MERCHANT_UPI_ID
+): Pair<Intent?, UpiRedirectStatus> {
+    copyNumberToClipboard(context, payeeNumber)
+    val pm = context.packageManager
+    val resolvedUpiId = customUpiId.takeIf { it.contains("@") }
+        ?: "$payeeNumber${app?.suggestedVpaSuffix ?: "@ybl"}"
+
+    val payUri = buildUpiPaymentUri(
+        amountInr = amountInr,
+        paymentId = paymentId,
+        upiId = resolvedUpiId
+    )
+
+    if (app != null) {
+        // 1. Standard upi://pay with explicit app package
+        val directUpiIntent = Intent(Intent.ACTION_VIEW, payUri).apply {
+            setPackage(app.packageName)
+        }
+        if (directUpiIntent.resolveActivity(pm) != null) {
+            return directUpiIntent to UpiRedirectStatus.Redirected(
+                message = "Opening ${app.displayName} to verify ₹$amountInr payment to $payeeNumber...",
+                appName = app.displayName
+            )
+        }
+
+        // 2. App-native payment scheme (tez://upi/pay, phonepe://pay, paytmmp://pay) preserving query params
+        val nativeScheme = when (app.id) {
+            "gpay" -> "tez"
+            "phonepe" -> "phonepe"
+            "paytm" -> "paytmmp"
+            else -> null
+        }
+        if (nativeScheme != null) {
+            val schemeUri = payUri.buildUpon().scheme(nativeScheme).apply {
+                if (nativeScheme == "tez") {
+                    authority("upi").path("/pay")
+                } else {
+                    authority("pay")
+                }
+            }.build()
+            val schemeIntent = Intent(Intent.ACTION_VIEW, schemeUri).apply {
+                setPackage(app.packageName)
+            }
+            if (schemeIntent.resolveActivity(pm) != null) {
+                return schemeIntent to UpiRedirectStatus.Redirected(
+                    message = "Opening ${app.displayName} to verify ₹$amountInr payment to $payeeNumber...",
+                    appName = app.displayName
+                )
+            }
+        }
+
+        // 3. Installed UPI app did not match package filter; only report NotInstalled if genuinely not installed
+        if (!isPackageLaunchable(context, app.packageName)) {
+            return null to UpiRedirectStatus.NotInstalled(app.displayName, app.packageName)
+        }
+    }
+
+    val genericIntent = Intent(Intent.ACTION_VIEW, payUri)
+    val installed = discoverInstalledUpiApps(context)
+    if (installed.isEmpty()) {
+        return null to UpiRedirectStatus.NoAppsAvailable(
+            "No UPI payment app detected on this device. Payment cannot be verified."
+        )
+    }
+
+    val chooser = Intent.createChooser(genericIntent, "Pay ₹$amountInr to $payeeNumber via UPI")
+    return chooser to UpiRedirectStatus.Redirected(
+        message = "Choose your UPI app to pay ₹$amountInr to $payeeNumber...",
+        appName = app?.displayName ?: "UPI App"
+    )
+}
+
+fun openAllUpiAppsChooser(
+    context: Context,
+    amountInr: Int,
+    paymentId: String,
+    payeeNumber: String = BookingRepository.MERCHANT_UPI_NUMBER,
+    upiId: String = BookingRepository.MERCHANT_UPI_ID
+): UpiRedirectStatus {
+    copyNumberToClipboard(context, payeeNumber)
+    val payUri = buildUpiPaymentUri(
+        amountInr = amountInr,
+        paymentId = paymentId,
+        upiId = upiId
+    )
+    val upiIntent = Intent(Intent.ACTION_VIEW, payUri)
+    val apps = discoverInstalledUpiApps(context)
+    if (apps.isEmpty()) {
+        return UpiRedirectStatus.NoAppsAvailable(
+            "No UPI apps detected on this device. Number $payeeNumber copied."
+        )
+    }
     return try {
-        val chooser = Intent.createChooser(upiIntent, "Choose UPI App").apply {
+        val chooser = Intent.createChooser(upiIntent, "Pay ₹$amountInr to $payeeNumber").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
-        UpiRedirectStatus.Redirected("Opened UPI app selector.")
-    } catch (_: ActivityNotFoundException) {
-        UpiRedirectStatus.NoAppsAvailable(
-            "No UPI app is installed on this device."
+        UpiRedirectStatus.Redirected(
+            message = "Select UPI app to pay ₹$amountInr to $payeeNumber.",
+            appName = "UPI App"
         )
+    } catch (_: Exception) {
+        UpiRedirectStatus.NoAppsAvailable("Could not open UPI chooser on this device.")
     }
 }
 
 private fun openPlayStoreForPackage(context: Context, packageName: String) {
-    val marketIntent = Intent(
-        Intent.ACTION_VIEW,
-        Uri.parse("market://details?id=$packageName")
-    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-
-    val webIntent = Intent(
-        Intent.ACTION_VIEW,
-        Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
-    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-
+    val marketIntent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
     try {
         context.startActivity(marketIntent)
-    } catch (_: ActivityNotFoundException) {
-        try {
-            context.startActivity(webIntent)
-        } catch (_: ActivityNotFoundException) {
-            // No browser or Play Store available
+    } catch (_: Exception) {
+        val webIntent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        runCatching { context.startActivity(webIntent) }
     }
 }

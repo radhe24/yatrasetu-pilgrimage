@@ -58,6 +58,11 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.kotlinx.coroutines.play.services)
 
+    // Google Sign-In via Android Credential Manager
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
+
     // Networking & Images
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)

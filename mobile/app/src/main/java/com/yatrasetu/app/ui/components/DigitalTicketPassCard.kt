@@ -11,15 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bed
-import androidx.compose.material.icons.rounded.DirectionsBus
-import androidx.compose.material.icons.rounded.Flight
-import androidx.compose.material.icons.rounded.LocalTaxi
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.TempleHindu
-import androidx.compose.material.icons.rounded.Train
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,17 +27,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.BookingRecord
 import com.yatrasetu.app.domain.model.ServiceType
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.CharcoalInk
 import com.yatrasetu.app.ui.theme.CrimsonTint
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.PureAlabaster
 import com.yatrasetu.app.ui.theme.SacredForestJade
-import com.yatrasetu.app.ui.theme.TerracottaTint
 import com.yatrasetu.app.ui.theme.VermilionCrimson
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
-import com.yatrasetu.app.ui.theme.WarmSlate
 
 @Composable
 fun DigitalTicketPassCard(
@@ -56,20 +44,20 @@ fun DigitalTicketPassCard(
 ) {
     val service = ServiceType.fromCode(booking.serviceType)
     val icon = when (service) {
-        ServiceType.DARSHAN -> Icons.Rounded.TempleHindu
-        ServiceType.TRAIN -> Icons.Rounded.Train
-        ServiceType.STAY -> Icons.Rounded.Bed
-        ServiceType.CAB -> Icons.Rounded.LocalTaxi
-        ServiceType.BUS -> Icons.Rounded.DirectionsBus
-        ServiceType.FLIGHT -> Icons.Rounded.Flight
+        ServiceType.DARSHAN -> PilgrimIcons.MandirGopuram
+        ServiceType.TRAIN -> PilgrimIcons.PilgrimTrain
+        ServiceType.STAY -> PilgrimIcons.DharamshalaStay
+        ServiceType.CAB -> PilgrimIcons.YatraRathTaxi
+        ServiceType.BUS -> PilgrimIcons.PilgrimBus
+        ServiceType.FLIGHT -> PilgrimIcons.GarudaFlight
     }
     val isCancelled = booking.status.equals("CANCELLED", ignoreCase = true)
 
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = PureAlabaster,
-        border = BorderStroke(1.dp, HairlineWarmStone),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -84,14 +72,14 @@ fun DigitalTicketPassCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = TerracottaTint,
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.size(44.dp)
                 ) {
-                    Icon(
+                    PilgrimIcon(
                         imageVector = icon,
                         contentDescription = service.label,
-                        tint = DeepTempleTerracotta,
-                        modifier = Modifier.padding(10.dp)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(8.dp)
                     )
                 }
 
@@ -102,19 +90,19 @@ fun DigitalTicketPassCard(
                     Text(
                         text = service.label.uppercase(),
                         style = MaterialTheme.typography.labelMedium,
-                        color = WarmSlate
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = booking.title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = booking.subtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = WarmSlate,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -134,6 +122,9 @@ fun DigitalTicketPassCard(
                 }
             }
 
+            val outlineColor = MaterialTheme.colorScheme.outlineVariant
+            val bgColor = MaterialTheme.colorScheme.background
+
             // Perforation notch divider
             Box(
                 modifier = Modifier
@@ -146,7 +137,7 @@ fun DigitalTicketPassCard(
                     val notchRadius = 9.dp.toPx()
 
                     drawLine(
-                        color = HairlineWarmStone,
+                        color = outlineColor,
                         start = Offset(notchRadius, cy),
                         end = Offset(size.width - notchRadius, cy),
                         strokeWidth = 1.5.dp.toPx(),
@@ -154,12 +145,12 @@ fun DigitalTicketPassCard(
                     )
 
                     drawCircle(
-                        color = WarmSandstoneIvory,
+                        color = bgColor,
                         radius = notchRadius,
                         center = Offset(0f, cy)
                     )
                     drawCircle(
-                        color = WarmSandstoneIvory,
+                        color = bgColor,
                         radius = notchRadius,
                         center = Offset(size.width, cy)
                     )
@@ -178,13 +169,13 @@ fun DigitalTicketPassCard(
                     Text(
                         text = "${booking.travelDate} · ${booking.slotTime}",
                         style = MaterialTheme.typography.labelLarge,
-                        color = CharcoalInk
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Pass ${booking.bookingId} · ${booking.devoteeCount} pilgrim(s)" +
                             if (booking.hasSeniors) " · Senior Priority" else "",
                         style = MaterialTheme.typography.labelMedium,
-                        color = WarmSlate
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -196,12 +187,12 @@ fun DigitalTicketPassCard(
                         text = if (booking.amountInr == 0) "FREE" else "₹${booking.amountInr}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = DeepTempleTerracotta
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    Icon(
-                        imageVector = Icons.Rounded.QrCode2,
+                    PilgrimIcon(
+                        imageVector = PilgrimIcons.QrMatrix,
                         contentDescription = "View QR Pass",
-                        tint = CharcoalInk,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(22.dp)
                     )
                 }

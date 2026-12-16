@@ -6,7 +6,10 @@ import com.google.firebase.firestore.firestore
 import com.yatrasetu.app.config.AppConfig
 import com.yatrasetu.app.domain.model.Bus
 import com.yatrasetu.app.domain.model.CabPricingConfig
+import com.yatrasetu.app.domain.model.CommunityComment
+import com.yatrasetu.app.domain.model.CommunityPost
 import com.yatrasetu.app.domain.model.Flight
+import com.yatrasetu.app.domain.model.PilgrimGuide
 import com.yatrasetu.app.domain.model.Stay
 import com.yatrasetu.app.domain.model.Temple
 import com.yatrasetu.app.domain.model.Train
@@ -25,7 +28,7 @@ class FirestoreSeeder {
 
             val now = System.currentTimeMillis()
 
-            // 1. 8 Temples
+            // 1. Temples (12 Sacred Shrines)
             temples.forEach { temple ->
                 val ref = db.collection("temples").document(temple.id)
                 batch.set(
@@ -52,7 +55,7 @@ class FirestoreSeeder {
                 count++
             }
 
-            // 2. 18 Realistic Indian Trains
+            // 2. Trains
             trains.forEach { train ->
                 val ref = db.collection("trains").document(train.id)
                 batch.set(
@@ -77,7 +80,7 @@ class FirestoreSeeder {
                 count++
             }
 
-            // 3. 12 Buses
+            // 3. Buses
             buses.forEach { bus ->
                 val ref = db.collection("buses").document(bus.id)
                 batch.set(
@@ -99,7 +102,7 @@ class FirestoreSeeder {
                 count++
             }
 
-            // 4. 10 Flights
+            // 4. Flights
             flights.forEach { flight ->
                 val ref = db.collection("flights").document(flight.id)
                 batch.set(
@@ -123,7 +126,7 @@ class FirestoreSeeder {
                 count++
             }
 
-            // 5. 18 Stays (1 Trust Dharamshala + 1-2 Budget Hotels per temple)
+            // 5. Stays
             stays.forEach { stay ->
                 val ref = db.collection("stays").document(stay.id)
                 batch.set(
@@ -146,7 +149,29 @@ class FirestoreSeeder {
                 count++
             }
 
-            // 6. config/cab_pricing
+            // 6. Verified Shrine Guides
+            guides.forEach { guide ->
+                val ref = db.collection("guides").document(guide.id)
+                batch.set(
+                    ref,
+                    mapOf(
+                        "id" to guide.id,
+                        "name" to guide.name,
+                        "templeId" to guide.templeId,
+                        "city" to guide.city,
+                        "languages" to guide.languages,
+                        "experienceYrs" to guide.experienceYrs,
+                        "specialty" to guide.specialty,
+                        "feeInr" to guide.feeInr,
+                        "rating" to guide.rating,
+                        "verified" to guide.verified
+                    ),
+                    SetOptions.merge()
+                )
+                count++
+            }
+
+            // 7. config/cab_pricing
             val cabConfig = CabPricingConfig()
             batch.set(
                 db.collection("config").document("cab_pricing"),
@@ -161,7 +186,7 @@ class FirestoreSeeder {
             )
             count++
 
-            // 7. Initial live_crowd/{templeId} docs (exact snake_case schema for Edge-AI Camera & Web Console)
+            // 8. Initial live_crowd/{templeId}
             initialLiveCrowd(now).forEach { (templeId, payload) ->
                 batch.set(
                     db.collection("live_crowd").document(templeId),
@@ -171,7 +196,86 @@ class FirestoreSeeder {
                 count++
             }
 
+            // 9. Starter community_posts/{postId}
+            starterPosts(now).forEach { post ->
+                batch.set(
+                    db.collection("community_posts").document(post.postId),
+                    mapOf(
+                        "postId" to post.postId,
+                        "uid" to post.uid,
+                        "authorName" to post.authorName,
+                        "templeTag" to post.templeTag,
+                        "content" to post.content,
+                        "likesCount" to post.likesCount,
+                        "likedByUids" to post.likedByUids,
+                        "comments" to post.comments.map { c ->
+                            mapOf(
+                                "id" to c.id,
+                                "authorName" to c.authorName,
+                                "text" to c.text,
+                                "createdAt" to c.createdAt
+                            )
+                        },
+                        "createdAt" to post.createdAt
+                    ),
+                    SetOptions.merge()
+                )
+                count++
+            }
+
             batch.commit().await()
+
+            // 10. Starter per-temple time_slots (ONLY if empty so Admin slot changes in CCTV are preserved)
+            temples.forEach { temple ->
+                runCatching {
+                    val slotsCol = db.collection("temples").document(temple.id).collection("time_slots")
+                    val snap = slotsCol.limit(1).get().await()
+                    if (snap.isEmpty) {
+                        val cap = temple.capacity.coerceAtLeast(100)
+                        val slotBatch = db.batch()
+                        listOf(
+                            mapOf(
+                                "id" to "slot_morning",
+                                "label" to "Morning Suprabhata Darshan",
+                                "startTime" to "06:00",
+                                "endTime" to "09:00",
+                                "capacity" to maxOf(50, (cap * 0.4).toInt()),
+                                "bookedCount" to 0,
+                                "checkedInCount" to 0,
+                                "status" to "Open",
+                                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                            ),
+                            mapOf(
+                                "id" to "slot_midday",
+                                "label" to "Midday General Darshan",
+                                "startTime" to "10:00",
+                                "endTime" to "14:00",
+                                "capacity" to maxOf(50, (cap * 0.5).toInt()),
+                                "bookedCount" to 0,
+                                "checkedInCount" to 0,
+                                "status" to "Open",
+                                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                            ),
+                            mapOf(
+                                "id" to "slot_evening",
+                                "label" to "Evening Sandhya Aarti",
+                                "startTime" to "17:30",
+                                "endTime" to "20:30",
+                                "capacity" to maxOf(50, (cap * 0.4).toInt()),
+                                "bookedCount" to 0,
+                                "checkedInCount" to 0,
+                                "status" to "Open",
+                                "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                            )
+                        ).forEach { s ->
+                            slotBatch.set(slotsCol.document(s["id"] as String), s, SetOptions.merge())
+                            count++
+                        }
+                        slotBatch.commit().await()
+                    }
+                }
+            }
+
             count
         }
     }
@@ -179,12 +283,32 @@ class FirestoreSeeder {
     private fun initialLiveCrowd(now: Long): Map<String, Map<String, Any>> = mapOf(
         "tirupati" to mapOf(
             "temple_id" to "tirupati",
-            "in_count" to 2480,
-            "out_count" to 1320,
-            "net_inside" to 1160,
+            "in_count" to 3840,
+            "out_count" to 2120,
+            "net_inside" to 1720,
             "capacity" to 2000,
-            "wait_mins" to 52,
+            "wait_mins" to 112,
+            "status" to "HEAVY",
+            "updated_at" to now
+        ),
+        "golden_temple" to mapOf(
+            "temple_id" to "golden_temple",
+            "in_count" to 2210,
+            "out_count" to 1150,
+            "net_inside" to 1060,
+            "capacity" to 2000,
+            "wait_mins" to 42,
             "status" to "MODERATE",
+            "updated_at" to now
+        ),
+        "vaishno_devi" to mapOf(
+            "temple_id" to "vaishno_devi",
+            "in_count" to 720,
+            "out_count" to 380,
+            "net_inside" to 340,
+            "capacity" to 1600,
+            "wait_mins" to 16,
+            "status" to "LOW",
             "updated_at" to now
         ),
         "srikalahasti" to mapOf(
@@ -280,10 +404,61 @@ class FirestoreSeeder {
     )
 
     companion object {
+        fun starterPosts(now: Long = System.currentTimeMillis()): List<CommunityPost> = listOf(
+            CommunityPost(
+                postId = "post_01",
+                uid = "seed_pilgrim_1",
+                authorName = "Ramesh Kumar",
+                templeTag = "Tirupati",
+                content = "Just completed my darshan at Tirupati! The arrangements were wonderful and the senior citizen lane moved in under 35 minutes.",
+                likesCount = 15,
+                likedByUids = emptyList(),
+                comments = listOf(
+                    CommunityComment("c_01", "Lakshmi Nair", "Om Namo Venkatesaya! Did you book the 300 INR slot?", now - 3_200_000L)
+                ),
+                createdAt = now - 7_200_000L
+            ),
+            CommunityPost(
+                postId = "post_02",
+                uid = "seed_pilgrim_2",
+                authorName = "Priya Sharma",
+                templeTag = "Golden Temple",
+                content = "Visited Golden Temple early morning at 4:30 AM for Palki Sahib. Peaceful sarovar parikrama and hot langar prasad.",
+                likesCount = 24,
+                likedByUids = emptyList(),
+                comments = listOf(
+                    CommunityComment("c_02", "Harpreet Singh", "Morning Amrit Vela darshan is unforgettable.", now - 10_000_000L)
+                ),
+                createdAt = now - 18_000_000L
+            ),
+            CommunityPost(
+                postId = "post_03",
+                uid = "seed_pilgrim_3",
+                authorName = "Srinivas Rao",
+                templeTag = "Vaishno Devi",
+                content = "Trekking via Tarakote Marg today — battery cars and palki counters near Ardhkuwari are running smoothly with low crowd.",
+                likesCount = 19,
+                likedByUids = emptyList(),
+                comments = emptyList(),
+                createdAt = now - 36_000_000L
+            )
+        )
+
+        val guides = listOf(
+            PilgrimGuide("gd_01", "Pandit Venkata Sastry", "tirupati", "Tirupati", listOf("Telugu", "English", "Hindi"), 14, "Suprabhatam & Tirumala Hill Heritage", 650, 4.9, true),
+            PilgrimGuide("gd_02", "Sardar Gurdeep Singh", "golden_temple", "Amritsar", listOf("Punjabi", "Hindi", "English"), 11, "Harmandir Sahib History & Langar Seva", 500, 4.9, true),
+            PilgrimGuide("gd_03", "Anil Sharma", "vaishno_devi", "Katra", listOf("Hindi", "English", "Dogri"), 9, "Bhawan Yatra & Helicopter Pad Assist", 600, 4.8, true),
+            PilgrimGuide("gd_04", "Acharya Raghuveer Dixit", "kashi", "Varanasi", listOf("Hindi", "Sanskrit", "English"), 16, "Kashi Vishwanath Corridor & Ganga Aarti", 750, 4.9, true),
+            PilgrimGuide("gd_05", "Meenakshi Sundaram", "madurai", "Madurai", listOf("Tamil", "English", "Hindi"), 12, "Gopuram Architecture & Sanctum Rituals", 550, 4.8, true),
+            PilgrimGuide("gd_06", "K. Narasimha Murthy", "srikalahasti", "Srikalahasti", listOf("Telugu", "Tamil", "English"), 10, "Rahu-Ketu Pooja & Temple Legends", 450, 4.7, true),
+            PilgrimGuide("gd_07", "Satyaprakash Mishra", "ayodhya", "Ayodhya", listOf("Hindi", "English"), 8, "Ram Janmabhoomi & Sarayu Ghat Trail", 550, 4.8, true),
+            PilgrimGuide("gd_08", "Raghavendra Iyer", "rameswaram", "Rameswaram", listOf("Tamil", "Telugu", "English"), 15, "22 Sacred Wells & Agni Theertham Guide", 600, 4.9, true)
+        )
+
         val temples = listOf(
             Temple(
                 id = "tirupati",
-                name = "Sri Venkateswara Swamy Temple",
+                name = "Tirupati Temple",
                 city = "Tirupati",
                 state = "Andhra Pradesh",
                 hubStation = "TPTY",
@@ -299,6 +474,46 @@ class FirestoreSeeder {
                 crowdForecast = mapOf(
                     "Mon" to "MODERATE", "Tue" to "LOW", "Wed" to "LOW",
                     "Thu" to "MODERATE", "Fri" to "HEAVY", "Sat" to "HEAVY", "Sun" to "HEAVY"
+                )
+            ),
+            Temple(
+                id = "golden_temple",
+                name = "Golden Temple",
+                city = "Amritsar",
+                state = "Punjab",
+                hubStation = "ASR",
+                lat = 31.6200,
+                lng = 74.8765,
+                darshanTimings = "24 Hours (Palki Sahib 04:00 AM & 10:00 PM)",
+                dressCode = "Head covering mandatory inside complex; barefoot at sanctum walkway",
+                capacity = 2000,
+                specialDarshanInr = 0,
+                dailySlotsAvailable = 2000,
+                imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Harmandir_Sahib%2C_Amritsar%2C_India.jpg/960px-Harmandir_Sahib%2C_Amritsar%2C_India.jpg",
+                description = "Sri Harmandir Sahib shimmering in the sacred Amrit Sarovar, welcoming devotees of all faiths with continuous Gurbani Kirtan and Guru Ka Langar.",
+                crowdForecast = mapOf(
+                    "Mon" to "MODERATE", "Tue" to "LOW", "Wed" to "LOW",
+                    "Thu" to "MODERATE", "Fri" to "MODERATE", "Sat" to "HEAVY", "Sun" to "HEAVY"
+                )
+            ),
+            Temple(
+                id = "vaishno_devi",
+                name = "Vaishno Devi",
+                city = "Katra",
+                state = "Jammu & Kashmir",
+                hubStation = "SVDK",
+                lat = 33.0308,
+                lng = 74.9490,
+                darshanTimings = "24 Hours (Aarti 06:20 AM & 07:20 PM)",
+                dressCode = "Warm layered modest wear; RFID Yatra slip mandatory at Banganga checkpost",
+                capacity = 1600,
+                specialDarshanInr = 0,
+                dailySlotsAvailable = 1400,
+                imageUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Vaishno_devi_katra.jpg/960px-Vaishno_devi_katra.jpg",
+                description = "Sacred Trikuta cave shrine of Mata Vaishno Devi accessible via scenic Banganga & Tarakote foot trails, pony, or battery car.",
+                crowdForecast = mapOf(
+                    "Mon" to "LOW", "Tue" to "LOW", "Wed" to "LOW",
+                    "Thu" to "MODERATE", "Fri" to "MODERATE", "Sat" to "HEAVY", "Sun" to "HEAVY"
                 )
             ),
             Temple(
@@ -499,6 +714,8 @@ class FirestoreSeeder {
             Train("tr_22436", "22436", "Vande Bharat Express", "New Delhi", "NDLS", "Varanasi", "BSB", "06:00", "14:00", "8h 00m", listOf("Mon", "Tue", "Wed", "Fri", "Sat", "Sun"), mapOf("SL" to 850, "3A" to 1750, "2A" to 2850), mapOf("SL" to 32, "3A" to 26, "2A" to 9)),
             Train("tr_12560", "12560", "Shiv Ganga SF Express", "New Delhi", "NDLS", "Varanasi", "BSB", "20:05", "06:25", "10h 20m", listOf("Daily"), mapOf("SL" to 440, "3A" to 1175, "2A" to 1665), mapOf("SL" to 41, "3A" to 17, "2A" to 8)),
             Train("tr_22426", "22426", "Ayodhya Vande Bharat", "New Delhi", "ANVT", "Ayodhya", "AY", "06:10", "14:30", "8h 20m", listOf("Mon", "Tue", "Thu", "Fri", "Sat", "Sun"), mapOf("SL" to 820, "3A" to 1625, "2A" to 2690), mapOf("SL" to 46, "3A" to 31, "2A" to 12)),
+            Train("tr_12014", "12014", "Amritsar Shatabdi", "New Delhi", "NDLS", "Amritsar", "ASR", "16:30", "22:35", "6h 05m", listOf("Daily"), mapOf("SL" to 720, "3A" to 1450, "2A" to 2190), mapOf("SL" to 48, "3A" to 25, "2A" to 11)),
+            Train("tr_12445", "12445", "Uttar Sampark Kranti", "New Delhi", "NDLS", "Katra", "SVDK", "20:50", "08:00", "11h 10m", listOf("Daily"), mapOf("SL" to 410, "3A" to 1090, "2A" to 1560), mapOf("SL" to 40, "3A" to 22, "2A" to 9)),
             Train("tr_14231", "14231", "Manwar Sangam Express", "Varanasi", "BSB", "Ayodhya", "AY", "05:30", "09:45", "4h 15m", listOf("Daily"), mapOf("SL" to 175, "3A" to 515, "2A" to 730), mapOf("SL" to 67, "3A" to 34, "2A" to 14)),
             Train("tr_15017", "15017", "Kashi Express", "Mumbai", "LTT", "Varanasi", "BSB", "06:35", "12:15", "29h 40m", listOf("Daily"), mapOf("SL" to 645, "3A" to 1695, "2A" to 2450), mapOf("SL" to 53, "3A" to 19, "2A" to 7)),
             Train("tr_12296", "12296", "Sanghamitra SF Express", "Bengaluru", "SMVB", "Varanasi", "BSB", "09:15", "07:45", "46h 30m", listOf("Daily"), mapOf("SL" to 890, "3A" to 2290, "2A" to 3320), mapOf("SL" to 27, "3A" to 12, "2A" to 4))
@@ -516,7 +733,7 @@ class FirestoreSeeder {
             Bus("bus_09", "Morning Star Travels", "AC Sleeper", "Bengaluru", "Tirupati", "22:00", "04:30", 6.5, 780, 16),
             Bus("bus_10", "APSRTC Amaravati", "AC Seater", "Chennai", "Tirupati", "06:00", "09:45", 3.75, 380, 27),
             Bus("bus_11", "UPSRTC Janrath", "AC Seater 2x2", "Varanasi", "Ayodhya", "06:30", "11:15", 4.75, 420, 31),
-            Bus("bus_12", "UPSRTC Shatabdi AC", "AC Semi-Sleeper", "Ayodhya", "Varanasi", "15:00", "19:45", 4.75, 440, 22)
+            Bus("bus_12", "PUNBUS Volvo Express", "AC Volvo", "New Delhi", "Amritsar", "07:00", "14:45", 7.75, 980, 20)
         )
 
         val flights = listOf(
@@ -527,16 +744,21 @@ class FirestoreSeeder {
             Flight("flt_05", "IndiGo", "6E-2318", "New Delhi", "DEL", "Varanasi", "VNS", "07:35", "09:05", 90, 4580, 0),
             Flight("flt_06", "Akasa Air", "QP-1421", "New Delhi", "DEL", "Varanasi", "VNS", "16:20", "17:45", 85, 4190, 0),
             Flight("flt_07", "Air India Express", "IX-1590", "New Delhi", "DEL", "Ayodhya", "AYJ", "09:10", "10:35", 85, 4390, 0),
-            Flight("flt_08", "IndiGo", "6E-2481", "New Delhi", "DEL", "Ayodhya", "AYJ", "14:40", "16:00", 80, 4490, 0),
+            Flight("flt_08", "IndiGo", "6E-2104", "New Delhi", "DEL", "Amritsar", "ATQ", "07:50", "09:05", 75, 3490, 0),
             Flight("flt_09", "IndiGo", "6E-6423", "Hyderabad", "HYD", "Varanasi", "VNS", "11:05", "13:05", 120, 5290, 0),
-            Flight("flt_10", "Air India Express", "IX-1182", "Chennai", "MAA", "Visakhapatnam", "VTZ", "12:15", "13:40", 85, 3890, 0)
+            Flight("flt_10", "IndiGo", "6E-5112", "New Delhi", "DEL", "Jammu / Katra", "IXJ", "09:30", "10:55", 85, 3890, 0)
         )
 
         val stays = listOf(
             // Tirupati
             Stay("sty_tpty_1", "tirupati", "Tirupati", "TTD Srinivasam Pilgrim Complex", "DHARAMSHALA", 350, 450, true, true, 4.7, 42),
             Stay("sty_tpty_2", "tirupati", "Tirupati", "Sree Vari Nivas Heritage Stay", "BUDGET_HOTEL", 780, 1650, true, true, 4.5, 14),
-            Stay("sty_tpty_3", "tirupati", "Tirupati", "Sapthagiri Sandstone Inn", "BUDGET_HOTEL", 1100, 1950, true, true, 4.4, 11),
+            // Golden Temple
+            Stay("sty_asr_1", "golden_temple", "Amritsar", "Sri Guru Ram Das Niwas", "DHARAMSHALA", 180, 350, true, true, 4.8, 50),
+            Stay("sty_asr_2", "golden_temple", "Amritsar", "Sarovar Heritage Pilgrim Inn", "BUDGET_HOTEL", 450, 1450, true, true, 4.6, 16),
+            // Vaishno Devi
+            Stay("sty_kat_1", "vaishno_devi", "Katra", "Shrine Board Niharika Bhawan", "DHARAMSHALA", 250, 500, true, true, 4.8, 35),
+            Stay("sty_kat_2", "vaishno_devi", "Katra", "Trikuta Hills Pilgrim Stay", "BUDGET_HOTEL", 600, 1550, true, true, 4.5, 18),
             // Srikalahasti
             Stay("sty_kht_1", "srikalahasti", "Srikalahasti", "Devasthanam Annadanam & Sadan", "DHARAMSHALA", 220, 400, true, true, 4.5, 24),
             Stay("sty_kht_2", "srikalahasti", "Srikalahasti", "Swarnamukhi Pilgrim Residency", "BUDGET_HOTEL", 620, 1350, true, true, 4.3, 12),
@@ -555,7 +777,6 @@ class FirestoreSeeder {
             // Kashi
             Stay("sty_bsb_1", "kashi", "Varanasi", "Kashi Annapurna Bhakta Nivas", "DHARAMSHALA", 320, 600, true, true, 4.7, 19),
             Stay("sty_bsb_2", "kashi", "Varanasi", "Dashashwamedh Quiet Courtyard", "BUDGET_HOTEL", 680, 2150, true, true, 4.5, 9),
-            Stay("sty_bsb_3", "kashi", "Varanasi", "Ganga Sandstone Haveli", "BUDGET_HOTEL", 950, 2400, true, false, 4.6, 7),
             // Ayodhya
             Stay("sty_ay_1", "ayodhya", "Ayodhya", "Janaki Bhawan Pilgrim Dharamshala", "DHARAMSHALA", 380, 650, true, true, 4.8, 36),
             Stay("sty_ay_2", "ayodhya", "Ayodhya", "Sarayu Ghat Serenity Hotel", "BUDGET_HOTEL", 920, 2100, true, true, 4.6, 15),

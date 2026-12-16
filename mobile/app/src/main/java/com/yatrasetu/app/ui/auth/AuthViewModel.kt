@@ -103,7 +103,7 @@ class AuthViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = err.localizedMessage ?: "Authentication failed. Try Instant Demo Sign-In."
+                            errorMessage = err.localizedMessage ?: "Authentication failed. Please check your email and password."
                         )
                     }
                 }
@@ -111,11 +111,41 @@ class AuthViewModel(
         }
     }
 
-    fun instantDemoSignIn() {
+    fun setLoading(loading: Boolean) {
+        _uiState.update {
+            it.copy(
+                isLoading = loading,
+                errorMessage = if (loading) null else it.errorMessage
+            )
+        }
+    }
+
+    fun setAuthError(message: String?) {
+        _uiState.update { it.copy(isLoading = false, errorMessage = message) }
+    }
+
+    fun signInWithGoogleAccount(account: GoogleAccountResult) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            authRepository.instantDemoSignIn(_uiState.value.homeStation)
-            _uiState.update { it.copy(isLoading = false) }
+            authRepository.signInWithGoogleIdToken(
+                idToken = account.idToken,
+                displayNameHint = account.displayName,
+                emailHint = account.email,
+                photoUrlHint = account.photoUrl,
+                homeStation = _uiState.value.homeStation
+            ).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(isLoading = false, errorMessage = null) }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = err.localizedMessage ?: "Firebase Google Sign-In failed."
+                        )
+                    }
+                }
+            )
         }
     }
 

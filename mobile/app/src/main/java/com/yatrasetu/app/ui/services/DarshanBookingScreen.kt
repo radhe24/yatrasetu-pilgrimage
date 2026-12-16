@@ -20,17 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -50,84 +44,122 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.yatrasetu.app.domain.model.LiveCrowd
 import com.yatrasetu.app.domain.model.ServiceType
+import com.yatrasetu.app.domain.model.TempleTimeSlot
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
-import com.yatrasetu.app.ui.trips.DigitalPassDialog
-import com.yatrasetu.app.ui.theme.CharcoalInk
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
+import com.yatrasetu.app.ui.theme.AmberTint
 import com.yatrasetu.app.ui.theme.CrimsonTint
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
+import com.yatrasetu.app.ui.theme.JadeTint
+import com.yatrasetu.app.ui.theme.MarigoldAmber
 import com.yatrasetu.app.ui.theme.PureAlabaster
 import com.yatrasetu.app.ui.theme.SacredForestJade
-import com.yatrasetu.app.ui.theme.TerracottaTint
 import com.yatrasetu.app.ui.theme.VermilionCrimson
-import com.yatrasetu.app.ui.theme.WarmLimestone
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
-import com.yatrasetu.app.ui.theme.WarmSlate
-
-private val DarshanSlots = listOf(
-    "06:00 AM Suprabhatam",
-    "09:30 AM Morning",
-    "04:00 PM Evening",
-    "07:30 PM Sandhya"
-)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DarshanBookingScreen(
     uiState: ServicesUiState,
     initialTempleId: String,
+    cartCount: Int = 0,
+    onOpenCart: () -> Unit = {},
+    onTempleSelected: (String) -> Unit = {},
+    onSeedStarterSlotsIfEmpty: (String, Int) -> Unit = { _, _ -> },
     onBack: () -> Unit,
-    onSubmitBooking: (
+    onSubmitDarshanWithSlot: (
         templeId: String,
-        serviceType: ServiceType,
         title: String,
         subtitle: String,
         travelDate: String,
-        slotTime: String,
+        slotId: String,
+        slotLabel: String,
+        slotTiming: String,
         devoteeCount: Int,
         hasSeniors: Boolean,
         amountInr: Int
     ) -> Unit,
-    onDismissConfirmation: () -> Unit,
-    onGoToTrips: () -> Unit
+    onAddDarshanToCartWithSlot: (
+        templeId: String,
+        title: String,
+        subtitle: String,
+        travelDate: String,
+        slotId: String,
+        slotLabel: String,
+        slotTiming: String,
+        devoteeCount: Int,
+        hasSeniors: Boolean,
+        amountInr: Int
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> }
 ) {
     val dates = remember { ServicesViewModel.upcomingDates(7) }
     var selectedTempleId by remember { mutableStateOf(initialTempleId) }
     var selectedDate by remember { mutableStateOf(dates.first()) }
-    var selectedSlot by remember { mutableStateOf(DarshanSlots[1]) }
+    var selectedSlotId by remember { mutableStateOf("") }
     var devoteeCount by remember { mutableIntStateOf(2) }
     var hasSeniors by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.temples, initialTempleId) {
-        if (selectedTempleId.isBlank() && uiState.temples.isNotEmpty()) {
-            selectedTempleId = uiState.temples.first().id
+        val resolved = if (selectedTempleId.isNotBlank()) {
+            selectedTempleId
+        } else {
+            uiState.temples.firstOrNull()?.id.orEmpty()
+        }
+        if (resolved.isNotBlank()) {
+            selectedTempleId = resolved
+            onTempleSelected(resolved)
         }
     }
 
-    uiState.confirmedBooking?.let { booking ->
-        DigitalPassDialog(
-            booking = booking,
-            onDismiss = {
-                onDismissConfirmation()
-                onGoToTrips()
-            }
-        )
+    LaunchedEffect(selectedTempleId) {
+        if (selectedTempleId.isNotBlank()) {
+            onTempleSelected(selectedTempleId)
+        }
+    }
+
+    val liveSlots = uiState.darshanTimeSlots
+    LaunchedEffect(liveSlots, selectedTempleId) {
+        val currentValid = liveSlots.firstOrNull { it.id == selectedSlotId && !it.isClosedOrFull }
+        if (currentValid == null) {
+            selectedSlotId = liveSlots.firstOrNull { !it.isClosedOrFull }?.id
+                ?: liveSlots.firstOrNull()?.id.orEmpty()
+        }
     }
 
     val selectedTemple = uiState.temples.firstOrNull { it.id == selectedTempleId } ?: uiState.temples.firstOrNull()
+    val selectedSlotObj: TempleTimeSlot? = liveSlots.firstOrNull { it.id == selectedSlotId }
+    val slotBookable = selectedSlotObj != null && !selectedSlotObj.isClosedOrFull &&
+        devoteeCount <= selectedSlotObj.remainingSeats
     val liveCrowd = selectedTemple?.let { uiState.liveCrowdMap[it.id] }
+    val isTodaySelected = selectedDate == dates.first()
+    val selectedDayKey = selectedDate.substringBefore(",").trim()
+    val effectiveDateCrowd: LiveCrowd? = if (isTodaySelected) {
+        liveCrowd
+    } else {
+        val forecastStatus = selectedTemple?.crowdForecast?.get(selectedDayKey) ?: "LOW"
+        val wait = when (forecastStatus.uppercase()) {
+            "HEAVY" -> 95
+            "MODERATE" -> 42
+            else -> 15
+        }
+        LiveCrowd(
+            templeId = selectedTemple?.id.orEmpty(),
+            status = forecastStatus,
+            waitMins = wait
+        )
+    }
     val perDevoteeFee = selectedTemple?.specialDarshanInr ?: 300
     val totalAmount = perDevoteeFee * devoteeCount
 
     Scaffold(
-        containerColor = WarmSandstoneIvory,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (selectedTemple != null) {
                 Surface(
-                    color = PureAlabaster,
-                    border = BorderStroke(1.dp, HairlineWarmStone),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     shadowElevation = 8.dp
                 ) {
                     Row(
@@ -138,47 +170,76 @@ fun DarshanBookingScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (totalAmount == 0) "Free Pass" else "₹$totalAmount",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = CharcoalInk,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "$devoteeCount devotee(s) · $selectedDate",
+                                text = if (selectedSlotObj == null) {
+                                    "Select a live DB slot above"
+                                } else if (!slotBookable) {
+                                    "Slot closed / insufficient capacity (${selectedSlotObj.remainingSeats} left)"
+                                } else {
+                                    "$devoteeCount devotee(s) · $selectedDate · ${selectedSlotObj.label}"
+                                },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = WarmSlate
+                                color = if (slotBookable || selectedSlotObj == null) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    VermilionCrimson
+                                }
                             )
                         }
 
-                        Button(
-                            onClick = {
-                                onSubmitBooking(
-                                    selectedTemple.id,
-                                    ServiceType.DARSHAN,
-                                    selectedTemple.name,
-                                    "Special Entry Darshan · ${selectedTemple.city}",
-                                    selectedDate,
-                                    selectedSlot,
-                                    devoteeCount,
-                                    hasSeniors,
-                                    totalAmount
-                                )
-                            },
-                            enabled = !uiState.isSubmitting,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = DeepTempleTerracotta),
-                            modifier = Modifier.heightIn(min = 52.dp)
-                        ) {
-                            if (uiState.isSubmitting) {
-                                CircularProgressIndicator(
-                                    color = PureAlabaster,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            } else {
-                                Text("Confirm Darshan Pass")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = {
+                                    val slot = selectedSlotObj ?: return@OutlinedButton
+                                    onAddDarshanToCartWithSlot(
+                                        selectedTemple.id,
+                                        selectedTemple.name,
+                                        "Special Entry Darshan · ${selectedTemple.city}",
+                                        selectedDate,
+                                        slot.id,
+                                        slot.label,
+                                        slot.timeRangeLabel,
+                                        devoteeCount,
+                                        hasSeniors,
+                                        totalAmount
+                                    )
+                                },
+                                enabled = slotBookable,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.heightIn(min = 52.dp)
+                            ) {
+                                Text("+ Cart")
+                            }
+
+                            Button(
+                                onClick = {
+                                    val slot = selectedSlotObj ?: return@Button
+                                    onSubmitDarshanWithSlot(
+                                        selectedTemple.id,
+                                        selectedTemple.name,
+                                        "Special Entry Darshan · ${selectedTemple.city}",
+                                        selectedDate,
+                                        slot.id,
+                                        slot.label,
+                                        slot.timeRangeLabel,
+                                        devoteeCount,
+                                        hasSeniors,
+                                        totalAmount
+                                    )
+                                },
+                                enabled = !uiState.isSubmitting && slotBookable,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.heightIn(min = 52.dp)
+                            ) {
+                                Text("Book Now")
                             }
                         }
                     }
@@ -202,28 +263,43 @@ fun DarshanBookingScreen(
                     Surface(
                         onClick = onBack,
                         shape = RoundedCornerShape(14.dp),
-                        color = PureAlabaster,
-                        border = BorderStroke(1.dp, HairlineWarmStone),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.BackArrow,
                             contentDescription = "Back",
-                            tint = CharcoalInk,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Book Temple Darshan",
                             style = MaterialTheme.typography.headlineLarge,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Official e-Pass with live crowd check",
+                            text = "Official e-Pass · Checkout & 5:00 UPI verification",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = WarmSlate
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (cartCount > 0) {
+                        Surface(
+                            onClick = onOpenCart,
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = "Cart ($cartCount)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -232,14 +308,14 @@ fun DarshanBookingScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = WarmLimestone,
-                        border = BorderStroke(1.dp, HairlineWarmStone),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "No temples loaded yet. Please tap 'Initialize YatraSetu Firestore Catalog' on the Explore screen first.",
+                            text = "Temples are syncing from Firestore...",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = CharcoalInk,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(18.dp)
                         )
                     }
@@ -251,7 +327,7 @@ fun DarshanBookingScreen(
                         Text(
                             text = "1. Select Sacred Shrine",
                             style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(uiState.temples, key = { it.id }) { temple ->
@@ -259,10 +335,10 @@ fun DarshanBookingScreen(
                                 Surface(
                                     onClick = { selectedTempleId = temple.id },
                                     shape = RoundedCornerShape(16.dp),
-                                    color = if (selected) TerracottaTint else PureAlabaster,
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (selected) DeepTempleTerracotta else HairlineWarmStone
+                                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                                     ),
                                     shadowElevation = if (selected) 2.dp else 1.dp
                                 ) {
@@ -282,13 +358,13 @@ fun DarshanBookingScreen(
                                             Text(
                                                 text = temple.city,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = if (selected) DeepTempleTerracotta else CharcoalInk,
+                                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
                                                 text = if (temple.specialDarshanInr == 0) "Free" else "₹${temple.specialDarshanInr}/person",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = WarmSlate
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
@@ -299,8 +375,8 @@ fun DarshanBookingScreen(
                         selectedTemple?.let { temple ->
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
-                                color = PureAlabaster,
-                                border = BorderStroke(1.dp, HairlineWarmStone),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 shadowElevation = 2.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -320,16 +396,16 @@ fun DarshanBookingScreen(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        LiveCrowdPulseBadge(liveCrowd = liveCrowd)
+                                        LiveCrowdPulseBadge(liveCrowd = effectiveDateCrowd)
                                         Text(
                                             text = temple.name,
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = CharcoalInk
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
-                                            text = temple.dressCode,
+                                            text = "$selectedDate · ${temple.dressCode}",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = WarmSlate
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -338,13 +414,18 @@ fun DarshanBookingScreen(
                     }
                 }
 
-                // Heavy Crowd Warning
-                if (liveCrowd?.status.equals("HEAVY", ignoreCase = true)) {
+                // Selected-Date Crowd Advisory (updates dynamically when date changes)
+                val dateCrowdStatus = effectiveDateCrowd?.status?.uppercase() ?: "LOW"
+                if (dateCrowdStatus == "HEAVY" || dateCrowdStatus == "MODERATE") {
                     item {
+                        val isHeavy = dateCrowdStatus == "HEAVY"
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = CrimsonTint,
-                            border = BorderStroke(1.dp, VermilionCrimson.copy(alpha = 0.4f)),
+                            color = if (isHeavy) CrimsonTint else AmberTint,
+                            border = BorderStroke(
+                                1.dp,
+                                (if (isHeavy) VermilionCrimson else MarigoldAmber).copy(alpha = 0.4f)
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -352,15 +433,20 @@ fun DarshanBookingScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WarningAmber,
+                                PilgrimIcon(
+                                    imageVector = PilgrimIcons.SafetyAdvisory,
                                     contentDescription = null,
-                                    tint = VermilionCrimson
+                                    tint = if (isHeavy) VermilionCrimson else MarigoldAmber,
+                                    modifier = Modifier.size(22.dp)
                                 )
                                 Text(
-                                    text = "Heavy crowd surge right now (~${liveCrowd?.waitMins}m wait). Consider early Suprabhatam 06:00 AM slot or next weekday.",
+                                    text = if (isHeavy) {
+                                        "Heavy crowd expected on $selectedDate (~${effectiveDateCrowd?.waitMins ?: 95}m wait). Early morning slot recommended."
+                                    } else {
+                                        "Moderate crowd flow expected on $selectedDate (~${effectiveDateCrowd?.waitMins ?: 42}m wait). Book in advance."
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = VermilionCrimson
+                                    color = if (isHeavy) VermilionCrimson else MarigoldAmber
                                 )
                             }
                         }
@@ -373,7 +459,7 @@ fun DarshanBookingScreen(
                         Text(
                             text = "2. Choose Date",
                             style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(dates) { date ->
@@ -383,15 +469,15 @@ fun DarshanBookingScreen(
                                     onClick = { selectedDate = date },
                                     label = { Text(date) },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = PureAlabaster,
-                                        selectedContainerColor = TerracottaTint,
-                                        selectedLabelColor = DeepTempleTerracotta
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.primary
                                     ),
                                     border = FilterChipDefaults.filterChipBorder(
                                         enabled = true,
                                         selected = selected,
-                                        borderColor = HairlineWarmStone,
-                                        selectedBorderColor = DeepTempleTerracotta
+                                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                                        selectedBorderColor = MaterialTheme.colorScheme.primary
                                     ),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 )
@@ -400,37 +486,127 @@ fun DarshanBookingScreen(
                     }
                 }
 
-                // Time slots
+                // Live DB Time Slots (synced directly from temples/{templeId}/time_slots)
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "3. Choose Darshan Slot",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            DarshanSlots.forEach { slot ->
-                                val selected = slot == selectedSlot
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { selectedSlot = slot },
-                                    label = { Text(slot) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = PureAlabaster,
-                                        selectedContainerColor = TerracottaTint,
-                                        selectedLabelColor = DeepTempleTerracotta
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = selected,
-                                        borderColor = HairlineWarmStone,
-                                        selectedBorderColor = DeepTempleTerracotta
-                                    ),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                )
+                            Text(
+                                text = "3. Choose Live Darshan Slot",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "Live DB Sync",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = SacredForestJade,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        if (liveSlots.isEmpty()) {
+                            LaunchedEffect(selectedTemple?.id) {
+                                selectedTemple?.let {
+                                    onSeedStarterSlotsIfEmpty(it.id, it.capacity)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Syncing live darshan slots for $selectedDate...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                liveSlots.forEach { slot ->
+                                    val selected = slot.id == selectedSlotId
+                                    val closedOrFull = slot.isClosedOrFull
+                                    val statusColor = when {
+                                        closedOrFull -> VermilionCrimson
+                                        slot.status.equals("Filling Fast", ignoreCase = true) -> MarigoldAmber
+                                        else -> SacredForestJade
+                                    }
+                                    val statusBg = when {
+                                        closedOrFull -> CrimsonTint
+                                        slot.status.equals("Filling Fast", ignoreCase = true) -> AmberTint
+                                        else -> JadeTint
+                                    }
+
+                                    Surface(
+                                        onClick = {
+                                            if (!closedOrFull) {
+                                                selectedSlotId = slot.id
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = when {
+                                            closedOrFull -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                            selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                            else -> MaterialTheme.colorScheme.surface
+                                        },
+                                        border = BorderStroke(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = when {
+                                                closedOrFull -> MaterialTheme.colorScheme.outlineVariant
+                                                selected -> MaterialTheme.colorScheme.primary
+                                                else -> MaterialTheme.colorScheme.outlineVariant
+                                            }
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Text(
+                                                    text = slot.label,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (closedOrFull) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "$selectedDate · ${slot.startTime} – ${slot.endTime} · Booked: ${slot.bookedCount}/${slot.capacity}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            Surface(shape = RoundedCornerShape(50), color = statusBg) {
+                                                Text(
+                                                    text = if (closedOrFull) slot.status.uppercase() else "${slot.status} · ${slot.remainingSeats} left",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = statusColor,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -440,8 +616,8 @@ fun DarshanBookingScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = PureAlabaster,
-                        border = BorderStroke(1.dp, HairlineWarmStone),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -457,12 +633,12 @@ fun DarshanBookingScreen(
                                     Text(
                                         text = "Devotees",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = CharcoalInk
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = "Up to 6 pilgrims per QR pass",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = WarmSlate
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -470,19 +646,27 @@ fun DarshanBookingScreen(
                                         onClick = { if (devoteeCount > 1) devoteeCount-- },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Rounded.Remove, contentDescription = "Decrease")
+                                        PilgrimIcon(
+                                            PilgrimIcons.MinusLine,
+                                            contentDescription = "Decrease",
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                     Text(
                                         text = devoteeCount.toString(),
                                         style = MaterialTheme.typography.titleLarge,
-                                        color = CharcoalInk,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.padding(horizontal = 8.dp)
                                     )
                                     IconButton(
                                         onClick = { if (devoteeCount < 6) devoteeCount++ },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Rounded.Add, contentDescription = "Increase")
+                                        PilgrimIcon(
+                                            PilgrimIcons.AddPlus,
+                                            contentDescription = "Increase",
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
                             }
@@ -496,12 +680,12 @@ fun DarshanBookingScreen(
                                     Text(
                                         text = "Senior Citizen Priority Queue",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = CharcoalInk
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = "Enables wheelchair & ramp gate access (Age 60+)",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = WarmSlate
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Switch(

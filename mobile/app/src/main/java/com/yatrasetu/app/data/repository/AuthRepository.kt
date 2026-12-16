@@ -1,6 +1,7 @@
 package com.yatrasetu.app.data.repository
 
 import com.google.firebase.Firebase
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
@@ -18,6 +19,8 @@ data class UserSession(
     val uid: String = "",
     val name: String = "",
     val email: String = "",
+    val photoUrl: String = "",
+    val phoneNumber: String = "",
     val homeStation: String = "Visakhapatnam (VSKP)",
     val isSignedIn: Boolean = false,
     val isDemo: Boolean = false
@@ -61,6 +64,8 @@ class AuthRepository(
                     ?: firebaseUser.email?.substringBefore("@")
                     ?: "Pilgrim",
                 email = firebaseUser.email ?: "",
+                photoUrl = firebaseUser.photoUrl?.toString().orEmpty(),
+                phoneNumber = firebaseUser.phoneNumber.orEmpty(),
                 homeStation = demo.homeStation,
                 isSignedIn = true,
                 isDemo = false
@@ -84,6 +89,37 @@ class AuthRepository(
             name = user.displayName ?: email.substringBefore("@"),
             email = user.email ?: email.trim(),
             homeStation = "Visakhapatnam (VSKP)"
+        )
+    }
+
+    suspend fun signInWithGoogleIdToken(
+        idToken: String,
+        displayNameHint: String? = null,
+        emailHint: String? = null,
+        photoUrlHint: String? = null,
+        homeStation: String = "Visakhapatnam (VSKP)"
+    ): Result<Unit> = runCatching {
+        preferencesManager.clearDemoSession()
+        val credential = GoogleAuthProvider.getCredential(idToken, null)
+        val result = auth.signInWithCredential(credential).await()
+        val user = result.user ?: error("Google authentication returned no user.")
+        val resolvedName = user.displayName?.takeIf { it.isNotBlank() }
+            ?: displayNameHint?.takeIf { it.isNotBlank() }
+            ?: user.email?.substringBefore("@")
+            ?: "Pilgrim"
+        val resolvedEmail = user.email?.takeIf { it.isNotBlank() }
+            ?: emailHint.orEmpty()
+        val resolvedPhoto = user.photoUrl?.toString()?.takeIf { it.isNotBlank() }
+            ?: photoUrlHint.orEmpty()
+        val resolvedPhone = user.phoneNumber.orEmpty()
+
+        ensureUserDocument(
+            uid = user.uid,
+            name = resolvedName,
+            email = resolvedEmail,
+            photoUrl = resolvedPhoto,
+            phoneNumber = resolvedPhone,
+            homeStation = homeStation
         )
     }
 
@@ -165,6 +201,10 @@ class AuthRepository(
                         uid = snapshot.getString("uid") ?: uid,
                         name = snapshot.getString("name") ?: "Pilgrim",
                         email = snapshot.getString("email") ?: "",
+                        photoUrl = snapshot.getString("photoUrl") ?: "",
+                        phoneNumber = snapshot.getString("phoneNumber") ?: "",
+                        age = (snapshot.get("age") as? Number)?.toInt() ?: 0,
+                        emergencyContact = snapshot.getString("emergencyContact") ?: "",
                         homeStation = snapshot.getString("homeStation") ?: "Visakhapatnam (VSKP)",
                         language = snapshot.getString("language") ?: "en",
                         coTravelers = travelers
@@ -185,15 +225,64 @@ class AuthRepository(
                 "isSenior" to (it.age >= 60 || it.isSenior)
             )
         }
-        usersCollection.document(uid)
+        val task = usersCollection.document(uid)
             .set(mapOf("coTravelers" to mapped), SetOptions.merge())
-            .await()
+        kotlinx.coroutines.withTimeoutOrNull(2_500L) { task.await() }
     }
 
     suspend fun updateHomeStation(uid: String, homeStation: String): Result<Unit> = runCatching {
-        usersCollection.document(uid)
+        val task = usersCollection.document(uid)
             .set(mapOf("homeStation" to homeStation), SetOptions.merge())
-            .await()
+        kotlinx.coroutines.withTimeoutOrNull(2_500L) { task.await() }
+    }
+
+    suspend fun updateLanguageInCloud(uid: String, languageCode: String): Result<Unit> = runCatching {
+        if (uid.isBlank()) return@runCatching
+        val task = usersCollection.document(uid)
+            .set(mapOf("language" to languageCode), SetOptions.merge())
+        kotlinx.coroutines.withTimeoutOrNull(2_000L) { task.await() }
+    }
+
+    suspend fun updateProfileDetails(
+        uid: String,
+        name: String,
+        email: String,
+        phoneNumber: String,
+        age: Int,
+        emergencyContact: String,
+        homeStation: String
+    ): Result<Unit> = runCatching {
+        val cleanName = name.trim().ifBlank { "Pilgrim" }
+        val cleanEmail = email.trim()
+        val cleanPhone = phoneNumber.trim()
+        val cleanAge = age.coerceIn(0, 120)
+        val cleanEmergency = emergencyContact.trim()
+        val cleanStation = homeStation.trim().ifBlank { "Visakhapatnam (VSKP)" }
+        preferencesManager.updateDemoIdentity(cleanName, cleanEmail, cleanStation)
+        auth.currentUser?.let { fbUser ->
+            val profileUpdate = com.google.firebase.auth.userProfileChangeRequest {
+                displayName = cleanName
+            }
+            runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(2_000L) { fbUser.updateProfile(profileUpdate).await() }
+            }
+        }
+        runCatching {
+            val task = usersCollection.document(uid)
+                .set(
+                    mapOf(
+                        "uid" to uid,
+                        "name" to cleanName,
+                        "email" to cleanEmail,
+                        "phoneNumber" to cleanPhone,
+                        "age" to cleanAge,
+                        "emergencyContact" to cleanEmergency,
+                        "homeStation" to cleanStation
+                    ),
+                    SetOptions.merge()
+                )
+            kotlinx.coroutines.withTimeoutOrNull(2_500L) { task.await() }
+        }
     }
 
     private suspend fun ensureUserDocument(
@@ -201,16 +290,24 @@ class AuthRepository(
         name: String,
         email: String,
         homeStation: String,
+        photoUrl: String = "",
+        phoneNumber: String = "",
         defaultCoTravelers: List<CoTraveler> = emptyList()
     ) {
         val docRef = usersCollection.document(uid)
-        val existing = runCatching { docRef.get().await() }.getOrNull()
+        val existing = runCatching {
+            kotlinx.coroutines.withTimeoutOrNull(2_000L) { docRef.get().await() }
+        }.getOrNull()
         if (existing == null || !existing.exists()) {
-            docRef.set(
+            val task = docRef.set(
                 mapOf(
                     "uid" to uid,
                     "name" to name,
                     "email" to email,
+                    "photoUrl" to photoUrl,
+                    "phoneNumber" to phoneNumber,
+                    "age" to 0,
+                    "emergencyContact" to "",
                     "homeStation" to homeStation,
                     "language" to "en",
                     "coTravelers" to defaultCoTravelers.map {
@@ -218,7 +315,31 @@ class AuthRepository(
                     }
                 ),
                 SetOptions.merge()
-            ).await()
+            )
+            runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(2_000L) { task.await() }
+            }
+        } else {
+            val patch = mutableMapOf<String, Any>()
+            if (photoUrl.isNotBlank() && existing.getString("photoUrl").isNullOrBlank()) {
+                patch["photoUrl"] = photoUrl
+            }
+            if (phoneNumber.isNotBlank() && existing.getString("phoneNumber").isNullOrBlank()) {
+                patch["phoneNumber"] = phoneNumber
+            }
+            if (name.isNotBlank() && existing.getString("name").isNullOrBlank()) {
+                patch["name"] = name
+            }
+            if (email.isNotBlank() && existing.getString("email").isNullOrBlank()) {
+                patch["email"] = email
+            }
+            if (patch.isNotEmpty()) {
+                runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(2_000L) {
+                        docRef.set(patch, SetOptions.merge()).await()
+                    }
+                }
+            }
         }
     }
 }

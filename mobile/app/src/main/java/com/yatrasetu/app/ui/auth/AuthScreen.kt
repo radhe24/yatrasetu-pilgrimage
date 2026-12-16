@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,46 +22,40 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.yatrasetu.app.ui.theme.BrassTint
-import com.yatrasetu.app.ui.theme.BurnishedBrassGold
-import com.yatrasetu.app.ui.theme.CharcoalInk
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
+import com.yatrasetu.app.ui.theme.ApricotCircleTint
 import com.yatrasetu.app.ui.theme.CrimsonTint
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
-import com.yatrasetu.app.ui.theme.PureAlabaster
-import com.yatrasetu.app.ui.theme.SacredForestJade
+import com.yatrasetu.app.ui.theme.PureWhite
 import com.yatrasetu.app.ui.theme.TerracottaTint
 import com.yatrasetu.app.ui.theme.VermilionCrimson
-import com.yatrasetu.app.ui.theme.WarmLimestone
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
-import com.yatrasetu.app.ui.theme.WarmSlate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val HomeStationPresets = listOf(
     "Visakhapatnam (VSKP)",
@@ -80,238 +75,119 @@ fun AuthScreen(
     onPasswordChange: (String) -> Unit,
     onHomeStationChange: (String) -> Unit,
     onSubmitCredentials: () -> Unit,
-    onInstantDemoSignIn: () -> Unit
+    onGoogleAccountResult: (GoogleAccountResult) -> Unit,
+    onGoogleLoading: (Boolean) -> Unit,
+    onGoogleError: (String?) -> Unit
 ) {
-    Column(
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(uiState.errorMessage) {
+        if (uiState.errorMessage != null) {
+            scrollState.animateScrollTo(0)
+        }
+    }
+
+    val launchGoogleFlow = {
+        if (!uiState.isLoading) {
+            coroutineScope.launch {
+                onGoogleLoading(true)
+                GoogleSignInHelper.requestGoogleAccount(context).fold(
+                    onSuccess = { account ->
+                        onGoogleAccountResult(account)
+                    },
+                    onFailure = { err ->
+                        onGoogleLoading(false)
+                        if (err !is CancellationException) {
+                            onGoogleError(err.localizedMessage ?: "Google Sign-In failed.")
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmSandstoneIvory)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = BrassTint,
-                border = BorderStroke(1.dp, BurnishedBrassGold.copy(alpha = 0.5f))
-            ) {
-                Text(
-                    text = "PILGRIM ACCOUNT",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = CharcoalInk,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        ApricotCircleTint.copy(alpha = 0.55f),
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.background
+                    )
                 )
-            }
-            Text(
-                text = if (uiState.isSignUpMode) "Create Pilgrim Profile" else "Welcome back to YatraSetu",
-                style = MaterialTheme.typography.displayMedium,
-                color = CharcoalInk
             )
-            Text(
-                text = "Sign in to sync your darshan passes, co-travelers, and AI circuits across devices.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = WarmSlate
-            )
-        }
-
-        // Instant Demo Sign-In Card for quick testing / senior ease
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = PureAlabaster,
-            border = BorderStroke(1.dp, BurnishedBrassGold.copy(alpha = 0.6f)),
-            shadowElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
+            // 1. Clean Top Logo & Brand Header
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFFFAF6ED),
+                    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(82.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = DeepTempleTerracotta,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Instant Demo Pilgrim Access",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CharcoalInk
-                    )
-                }
-                Text(
-                    text = "Explore live crowd telemetry, standalone bookings, and the AWS AI Yatra Planner immediately with a pre-configured profile.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = WarmSlate
-                )
-                OutlinedButton(
-                    onClick = onInstantDemoSignIn,
-                    enabled = !uiState.isLoading,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, SacredForestJade),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SacredForestJade),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp)
-                ) {
-                    Text(
-                        text = "Continue with Instant Demo Sign-In",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-        }
-
-        // Mode Switcher
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = WarmLimestone,
-            border = BorderStroke(1.dp, HairlineWarmStone),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf(false to "Sign In", true to "Create Account").forEach { (isSignUp, label) ->
-                    val selected = uiState.isSignUpMode == isSignUp
-                    Surface(
-                        onClick = { onToggleMode(isSignUp) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selected) PureAlabaster else WarmLimestone,
-                        border = if (selected) BorderStroke(1.dp, HairlineWarmStone) else null,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) DeepTempleTerracotta else WarmSlate,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
+                    Box(contentAlignment = Alignment.Center) {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.SacredLotusLogo,
+                            contentDescription = "Pilgrim Logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp)
+                        )
                     }
                 }
-            }
-        }
 
-        // Credentials Form
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = PureAlabaster,
-            border = BorderStroke(1.dp, HairlineWarmStone),
-            shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
+                Text(
+                    text = "Pilgrim",
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Text(
+                    text = if (uiState.isSignUpMode) {
+                        "Create your travel & darshan account"
+                    } else {
+                        "Sign in to continue your sacred & everyday journeys"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            // 2. Simple White Card with Clean Sign-In / Create-Account Form
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                val fieldColors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = DeepTempleTerracotta,
-                    unfocusedBorderColor = HairlineWarmStone,
-                    focusedLabelColor = DeepTempleTerracotta,
-                    cursorColor = DeepTempleTerracotta
-                )
-
-                if (uiState.isSignUpMode) {
-                    OutlinedTextField(
-                        value = uiState.fullName,
-                        onValueChange = onFullNameChange,
-                        label = { Text("Full Name") },
-                        leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                OutlinedTextField(
-                    value = uiState.email,
-                    onValueChange = onEmailChange,
-                    label = { Text("Email Address") },
-                    leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = uiState.password,
-                    onValueChange = onPasswordChange,
-                    label = { Text("Password (6+ chars)") },
-                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Train,
-                            contentDescription = null,
-                            tint = WarmSlate,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Home Railway / Departure Hub",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = CharcoalInk
-                        )
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        HomeStationPresets.forEach { station ->
-                            val selected = uiState.homeStation == station
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onHomeStationChange(station) },
-                                label = {
-                                    Text(
-                                        text = station,
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = WarmSandstoneIvory,
-                                    selectedContainerColor = TerracottaTint,
-                                    selectedLabelColor = DeepTempleTerracotta
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = selected,
-                                    borderColor = HairlineWarmStone,
-                                    selectedBorderColor = DeepTempleTerracotta
-                                ),
-                                modifier = Modifier.heightIn(min = 40.dp)
-                            )
-                        }
-                    }
-                }
-
                 if (uiState.errorMessage != null) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = CrimsonTint,
                         border = BorderStroke(1.dp, VermilionCrimson.copy(alpha = 0.4f)),
                         modifier = Modifier.fillMaxWidth()
@@ -325,13 +201,162 @@ fun AuthScreen(
                     }
                 }
 
+                // Segmented Mode Toggle (matches main UI Royal Violet / White tabs)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(false to "Sign In", true to "Create Account").forEach { (isSignUp, label) ->
+                            val selected = uiState.isSignUpMode == isSignUp
+                            Surface(
+                                onClick = { onToggleMode(isSignUp) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) TerracottaTint else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.secondary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        val fieldColors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            focusedLabelColor = MaterialTheme.colorScheme.primary,
+                            cursorColor = MaterialTheme.colorScheme.primary
+                        )
+
+                        if (uiState.isSignUpMode) {
+                            OutlinedTextField(
+                                value = uiState.fullName,
+                                onValueChange = onFullNameChange,
+                                label = { Text("Full Name") },
+                                leadingIcon = {
+                                    PilgrimIcon(
+                                        PilgrimIcons.PilgrimProfile,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = fieldColors,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = uiState.email,
+                            onValueChange = onEmailChange,
+                            label = { Text("Email Address") },
+                            leadingIcon = {
+                                PilgrimIcon(
+                                    PilgrimIcons.MailScroll,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = uiState.password,
+                            onValueChange = onPasswordChange,
+                            label = { Text("Password") },
+                            leadingIcon = {
+                                PilgrimIcon(
+                                    PilgrimIcons.SacredLock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (uiState.isSignUpMode) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Home Hub",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                HomeStationPresets.forEach { station ->
+                                    val selected = uiState.homeStation == station
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { onHomeStationChange(station) },
+                                        label = { Text(station, style = MaterialTheme.typography.labelMedium) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.primary
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Bottom Action Area: Primary Sign In + Google Sign-In brought down cleanly
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Button(
                     onClick = onSubmitCredentials,
                     enabled = !uiState.isLoading,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = DeepTempleTerracotta,
-                        contentColor = PureAlabaster
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = PureWhite
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -339,35 +364,66 @@ fun AuthScreen(
                 ) {
                     if (uiState.isLoading) {
                         CircularProgressIndicator(
-                            color = PureAlabaster,
+                            color = PureWhite,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(20.dp)
                         )
                     } else {
                         Text(
-                            text = if (uiState.isSignUpMode) "Create Account & Enter" else "Sign In with Email",
-                            style = MaterialTheme.typography.titleMedium
+                            text = if (uiState.isSignUpMode) "Create Account" else "Sign In",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                HorizontalDivider(color = HairlineWarmStone)
-
-                TextButton(
-                    onClick = { onToggleMode(!uiState.isSignUpMode) },
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .heightIn(min = 48.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = if (uiState.isSignUpMode) {
-                            "Already have an account? Sign In"
-                        } else {
-                            "New pilgrim? Create an Account"
-                        },
-                        color = DeepTempleTerracotta,
-                        style = MaterialTheme.typography.labelLarge
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
+                    Text(
+                        text = "or",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
+
+                Surface(
+                    onClick = launchGoogleFlow,
+                    enabled = !uiState.isLoading,
+                    shape = RoundedCornerShape(16.dp),
+                    color = PureWhite,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        GoogleLogoMark(modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.size(12.dp))
+                        Text(
+                            text = "Continue with Google",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }

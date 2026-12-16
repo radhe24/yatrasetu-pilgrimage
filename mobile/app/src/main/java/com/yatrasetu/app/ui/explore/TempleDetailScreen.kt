@@ -2,6 +2,7 @@ package com.yatrasetu.app.ui.explore
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,24 +23,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bed
-import androidx.compose.material.icons.rounded.Checkroom
-import androidx.compose.material.icons.rounded.ConfirmationNumber
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,21 +47,18 @@ import com.yatrasetu.app.domain.model.Stay
 import com.yatrasetu.app.domain.model.Temple
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
+import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.AmberTint
 import com.yatrasetu.app.ui.theme.BrassTint
 import com.yatrasetu.app.ui.theme.BurnishedBrassGold
 import com.yatrasetu.app.ui.theme.CharcoalInk
 import com.yatrasetu.app.ui.theme.CrimsonTint
-import com.yatrasetu.app.ui.theme.DeepTempleTerracotta
-import com.yatrasetu.app.ui.theme.HairlineWarmStone
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.MarigoldAmber
 import com.yatrasetu.app.ui.theme.PureAlabaster
 import com.yatrasetu.app.ui.theme.SacredForestJade
 import com.yatrasetu.app.ui.theme.VermilionCrimson
-import com.yatrasetu.app.ui.theme.WarmLimestone
-import com.yatrasetu.app.ui.theme.WarmSandstoneIvory
-import com.yatrasetu.app.ui.theme.WarmSlate
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -83,7 +75,7 @@ fun TempleDetailScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(WarmSandstoneIvory),
+                .background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -97,12 +89,29 @@ fun TempleDetailScreen(
         return
     }
 
+    var selectedForecastDay by remember(temple.id) { mutableStateOf<String?>(null) }
+    val selectedDayStatus = selectedForecastDay?.let { d -> temple.crowdForecast[d] }
+    val displayedCrowd: LiveCrowd? = if (selectedDayStatus != null) {
+        val wait = when (selectedDayStatus.uppercase()) {
+            "HEAVY" -> 95
+            "MODERATE" -> 42
+            else -> 15
+        }
+        LiveCrowd(
+            templeId = temple.id,
+            status = selectedDayStatus,
+            waitMins = wait
+        )
+    } else {
+        liveCrowd
+    }
+
     Scaffold(
-        containerColor = WarmSandstoneIvory,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             Surface(
-                color = PureAlabaster,
-                border = BorderStroke(1.dp, HairlineWarmStone),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shadowElevation = 8.dp
             ) {
                 Row(
@@ -116,34 +125,34 @@ fun TempleDetailScreen(
                         onClick = { onAddToAiYatra(temple.id) },
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, BurnishedBrassGold),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CharcoalInk),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.TransportSpark,
                             contentDescription = null,
-                            tint = DeepTempleTerracotta,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Add to AI Yatra", maxLines = 1)
+                        Text("Add to Yatra", maxLines = 1)
                     }
 
                     Button(
                         onClick = { onBookDarshan(temple.id) },
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = DeepTempleTerracotta,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = PureAlabaster
                         ),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ConfirmationNumber,
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.DarshanPassTicket,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -189,7 +198,7 @@ fun TempleDetailScreen(
                     Surface(
                         onClick = onBack,
                         shape = CircleShape,
-                        color = PureAlabaster.copy(alpha = 0.92f),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                         modifier = Modifier
                             .statusBarsPadding()
                             .padding(16.dp)
@@ -197,10 +206,11 @@ fun TempleDetailScreen(
                             .align(Alignment.TopStart)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            PilgrimIcon(
+                                imageVector = PilgrimIcons.BackArrow,
                                 contentDescription = "Back",
-                                tint = CharcoalInk
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -211,7 +221,7 @@ fun TempleDetailScreen(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        LiveCrowdPulseBadge(liveCrowd = liveCrowd)
+                        LiveCrowdPulseBadge(liveCrowd = displayedCrowd)
                         Text(
                             text = temple.name,
                             style = MaterialTheme.typography.headlineLarge,
@@ -226,76 +236,12 @@ fun TempleDetailScreen(
                 }
             }
 
-            // Live Crowd Occupancy Meter Card
-            item {
-                val cap = liveCrowd?.capacity ?: temple.capacity
-                val net = liveCrowd?.netInside ?: 0
-                val progress = liveCrowd?.occupancyFraction ?: 0.2f
-                val statusColor = when ((liveCrowd?.status ?: "LOW").uppercase()) {
-                    "HEAVY" -> VermilionCrimson
-                    "MODERATE" -> MarigoldAmber
-                    else -> SacredForestJade
-                }
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = PureAlabaster,
-                    border = BorderStroke(1.dp, HairlineWarmStone),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Live Sanctum Telemetry",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = CharcoalInk
-                            )
-                            Text(
-                                text = "${(progress * 100).toInt()}% Full",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = statusColor,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            color = statusColor,
-                            trackColor = WarmLimestone,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(50))
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            MetricPill("Inside", "$net / $cap")
-                            MetricPill("Entered", "${liveCrowd?.inCount ?: 0}")
-                            MetricPill("Exited", "${liveCrowd?.outCount ?: 0}")
-                            MetricPill("Est. Wait", "${liveCrowd?.waitMins ?: 15} min")
-                        }
-                    }
-                }
-            }
-
             // Description & Essential Pilgrim Guide
             item {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = PureAlabaster,
-                    border = BorderStroke(1.dp, HairlineWarmStone),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     shadowElevation = 2.dp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -308,21 +254,21 @@ fun TempleDetailScreen(
                         Text(
                             text = temple.description,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = CharcoalInk
+                            color = MaterialTheme.colorScheme.onSurface
                         )
 
                         InfoDetailRow(
-                            icon = Icons.Rounded.Schedule,
+                            icon = PilgrimIcons.ClockSandglass,
                             label = "Darshan Timings",
                             value = temple.darshanTimings
                         )
                         InfoDetailRow(
-                            icon = Icons.Rounded.Checkroom,
+                            icon = PilgrimIcons.VastraAttire,
                             label = "Dress Code & Etiquette",
                             value = temple.dressCode
                         )
                         InfoDetailRow(
-                            icon = Icons.Rounded.Train,
+                            icon = PilgrimIcons.PilgrimTrain,
                             label = "Nearest Rail Hub & Pass",
                             value = "${temple.hubStation} · Special Darshan ₹${temple.specialDarshanInr} (${temple.dailySlotsAvailable} daily slots)"
                         )
@@ -330,14 +276,14 @@ fun TempleDetailScreen(
                 }
             }
 
-            // Weekly Crowd Forecast
+            // Weekly Crowd Forecast (tap any day to preview expected crowd status)
             if (temple.crowdForecast.isNotEmpty()) {
                 item {
                     val orderedDays = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
                     Surface(
                         shape = RoundedCornerShape(22.dp),
-                        color = PureAlabaster,
-                        border = BorderStroke(1.dp, HairlineWarmStone),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -347,32 +293,57 @@ fun TempleDetailScreen(
                             modifier = Modifier.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = "Weekly Crowd Rhythm",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = CharcoalInk
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Weekly Crowd Rhythm",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (selectedForecastDay != null) {
+                                    Text(
+                                        text = "Reset Today",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { selectedForecastDay = null }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 orderedDays.forEach { day ->
                                     val level = temple.crowdForecast[day] ?: "LOW"
+                                    val isSelected = selectedForecastDay == day
                                     val (bg, fg) = when (level.uppercase()) {
                                         "HEAVY" -> CrimsonTint to VermilionCrimson
                                         "MODERATE" -> AmberTint to MarigoldAmber
                                         else -> JadeTint to SacredForestJade
                                     }
                                     Surface(
+                                        onClick = {
+                                            selectedForecastDay = if (isSelected) null else day
+                                        },
                                         shape = RoundedCornerShape(12.dp),
                                         color = bg,
-                                        border = BorderStroke(1.dp, fg.copy(alpha = 0.25f))
+                                        border = BorderStroke(
+                                            if (isSelected) 2.dp else 1.dp,
+                                            if (isSelected) fg else fg.copy(alpha = 0.25f)
+                                        )
                                     ) {
                                         Text(
                                             text = "$day: $level",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = fg,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         )
                                     }
@@ -389,7 +360,7 @@ fun TempleDetailScreen(
                     Text(
                         text = "Nearby Dharamshalas & Stays",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = CharcoalInk,
+                        color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.padding(horizontal = 20.dp)
                     )
                 }
@@ -397,8 +368,8 @@ fun TempleDetailScreen(
                     Surface(
                         onClick = { onBookStay(temple.id) },
                         shape = RoundedCornerShape(18.dp),
-                        color = PureAlabaster,
-                        border = BorderStroke(1.dp, HairlineWarmStone),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -439,22 +410,22 @@ fun TempleDetailScreen(
                                 Text(
                                     text = stay.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = CharcoalInk
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Bed,
+                                    PilgrimIcon(
+                                        imageVector = PilgrimIcons.DharamshalaStay,
                                         contentDescription = null,
-                                        tint = WarmSlate,
-                                        modifier = Modifier.size(14.dp)
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = "${stay.distanceToTempleM}m from shrine · ★ ${stay.rating}",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = WarmSlate
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -462,13 +433,13 @@ fun TempleDetailScreen(
                                 Text(
                                     text = "₹${stay.pricePerNight}",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = DeepTempleTerracotta,
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
                                     text = "/ night",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = WarmSlate
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -476,19 +447,6 @@ fun TempleDetailScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MetricPill(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.Start) {
-        Text(text = label, style = MaterialTheme.typography.labelMedium, color = WarmSlate)
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            color = CharcoalInk,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 
@@ -504,19 +462,19 @@ private fun InfoDetailRow(
     ) {
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = WarmLimestone,
+            color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier.size(36.dp)
         ) {
-            Icon(
+            PilgrimIcon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = DeepTempleTerracotta,
-                modifier = Modifier.padding(8.dp)
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(6.dp)
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text = label, style = MaterialTheme.typography.labelLarge, color = CharcoalInk)
-            Text(text = value, style = MaterialTheme.typography.bodyMedium, color = WarmSlate)
+            Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
