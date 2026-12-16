@@ -1,5 +1,9 @@
 package com.yatrasetu.app.ui.planner
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -13,7 +17,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -51,7 +59,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,13 +70,12 @@ import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
-import com.yatrasetu.app.ui.theme.CoralSaffron
-import com.yatrasetu.app.ui.theme.CoralTint
 import com.yatrasetu.app.ui.theme.CrimsonTint
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.PureWhite
 import com.yatrasetu.app.ui.theme.RoyalViolet
 import com.yatrasetu.app.ui.theme.SacredForestJade
+import com.yatrasetu.app.ui.theme.SacredSaffron
 import com.yatrasetu.app.ui.theme.VermilionCrimson
 import kotlin.math.roundToInt
 
@@ -79,82 +88,138 @@ private val OriginCities = listOf(
     "Mumbai"
 )
 
-private val PreferredModes = listOf("Smart Mix", "Train First", "Flight + Cab", "Bus")
+private val QuickStartDates = listOf(
+    "2026-12-20",
+    "2026-12-25",
+    "2027-01-02",
+    "2027-01-14"
+)
+
+private val PreferredModes = listOf("Smart Mix", "Train First", "Flight + Cab", "Bus", "Private Cab")
 private val TravelPaces = listOf("Relaxed", "Balanced", "Express")
-private val BudgetPresets = listOf(6000, 10000, 15000, 22000)
+private val AccommodationTiers = listOf("Dharamshala / Budget", "Standard Family", "Comfort Hotel")
+private val BudgetPresets = listOf(8000, 15000, 25000, 45000)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiYatraWizardScreen(
     uiState: AiPlannerUiState,
     onOriginCitySelected: (String) -> Unit,
+    onStartDateChange: (String) -> Unit,
     onToggleTemple: (String) -> Unit,
     onMoveSelectedTemple: (Int, Int) -> Unit,
+    onAddCustomPlace: (String) -> Unit,
+    onRemoveCustomPlace: (String) -> Unit,
+    onTotalDaysChange: (Int) -> Unit,
+    onTemplesPerDayChange: (Int) -> Unit,
+    onTotalMembersChange: (Int) -> Unit,
+    onAdjustMaleCount: (Int) -> Unit,
+    onAdjustFemaleCount: (Int) -> Unit,
+    onUpdateMemberAge: (Int, Int) -> Unit,
+    onUpdateMemberGender: (Int, String) -> Unit,
     onPreferredModeChange: (String) -> Unit,
     onTravelPaceChange: (String) -> Unit,
-    onAdultsChange: (Int) -> Unit,
-    onHasSeniorsChange: (Boolean) -> Unit,
+    onAccommodationTypeChange: (String) -> Unit,
+    onWheelchairChange: (Boolean) -> Unit,
+    onPureVegChange: (Boolean) -> Unit,
+    onIncludeGuideChange: (Boolean) -> Unit,
+    onSpecialNotesChange: (String) -> Unit,
     onBudgetChange: (Int) -> Unit,
     onGeneratePlan: () -> Unit,
     onBuildManualPlan: () -> Unit
 ) {
+    val context = LocalContext.current
     val input = uiState.input
     val templeMap = remember(uiState.temples) { uiState.temples.associateBy { it.id } }
+    var templeSearch by remember { mutableStateOf("") }
+    var customPlaceDraft by remember { mutableStateOf("") }
+    var showPayloadPreview by remember { mutableStateOf(false) }
+
+    val filteredTemples = remember(uiState.temples, templeSearch) {
+        val q = templeSearch.trim().lowercase()
+        if (q.isEmpty()) uiState.temples
+        else uiState.temples.filter {
+            it.name.lowercase().contains(q) ||
+                it.city.lowercase().contains(q) ||
+                it.state.lowercase().contains(q)
+        }
+    }
+
+    val liveWaypoints = remember(
+        input.originCity,
+        input.selectedTempleIds,
+        input.customPlaces,
+        uiState.temples
+    ) {
+        buildSelectionRouteWaypoints(
+            originCity = input.originCity,
+            selectedTempleIds = input.selectedTempleIds,
+            temples = uiState.temples,
+            customPlaces = input.customPlaces
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 116.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .statusBarsPadding()
+            .imePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Plan a Yatra",
-                    style = MaterialTheme.typography.displayMedium,
+                    text = "Plan Your Yatra",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Pick your cities, drag stop order, and book your itinerary in one checkout.",
+                    text = "Select temples, days, member ages & budget — preview live road route and generate via AWS API.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        // 1. Starting City (Chips + Custom Input)
+        // 1. Origin City & Start Date
         item {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shadowElevation = 3.dp,
+                shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("1. Starting City", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        text = "1. Origin City & Start Date",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     OutlinedTextField(
                         value = input.originCity,
                         onValueChange = onOriginCitySelected,
-                        label = { Text("Departure City (or pick below)") },
+                        label = { Text("Starting city") },
+                        placeholder = { Text("e.g., Visakhapatnam, Hyderabad") },
                         leadingIcon = {
                             PilgrimIcon(
                                 imageVector = PilgrimIcons.CityMandapam,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                         ),
@@ -181,7 +246,37 @@ fun AiYatraWizardScreen(
                                     borderColor = Color.Transparent,
                                     selectedBorderColor = MaterialTheme.colorScheme.primary
                                 ),
-                                modifier = Modifier.heightIn(min = 42.dp)
+                                modifier = Modifier.heightIn(min = 38.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                    OutlinedTextField(
+                        value = input.startDate,
+                        onValueChange = onStartDateChange,
+                        label = { Text("Start Date (YYYY-MM-DD)") },
+                        placeholder = { Text("2026-12-20") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        QuickStartDates.forEach { dateStr ->
+                            val selected = input.startDate == dateStr
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onStartDateChange(dateStr) },
+                                label = { Text(dateStr) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    selectedContainerColor = JadeTint,
+                                    selectedLabelColor = SacredForestJade
+                                )
                             )
                         }
                     }
@@ -189,7 +284,16 @@ fun AiYatraWizardScreen(
             }
         }
 
-        // 2. Draggable Route Order Queue Widget (when temples selected)
+        // 2. Live Map of Selected Route (updates live as stops are picked or reordered!)
+        item {
+            LiveTripRouteMapCard(
+                title = "Live Route & Travel Paths",
+                waypoints = liveWaypoints,
+                mapHeight = 235.dp
+            )
+        }
+
+        // 3. Draggable Order Queue
         if (input.selectedTempleIds.isNotEmpty()) {
             item {
                 DraggableTempleQueueCard(
@@ -202,19 +306,87 @@ fun AiYatraWizardScreen(
             }
         }
 
-        // 3. Temple Picker (Up to 4)
+        // 4. Temple & Custom Place Selector
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "2. Pick 2–4 Sacred Temples (${input.selectedTempleIds.size}/4)",
+                    text = "2. Select Temples & Places (${input.selectedTempleIds.size}/6)",
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Text(
-                    text = "Tap to add/remove temples, then drag them in the route card above.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                OutlinedTextField(
+                    value = templeSearch,
+                    onValueChange = { templeSearch = it },
+                    placeholder = { Text("Search temples by name, city or state...") },
+                    leadingIcon = {
+                        PilgrimIcon(
+                            imageVector = PilgrimIcons.SearchLens,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = customPlaceDraft,
+                        onValueChange = { customPlaceDraft = it },
+                        placeholder = { Text("Add another place (e.g., Puri, Shirdi)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            if (customPlaceDraft.isNotBlank()) {
+                                onAddCustomPlace(customPlaceDraft)
+                                customPlaceDraft = ""
+                            }
+                        },
+                        enabled = customPlaceDraft.isNotBlank(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.height(52.dp)
+                    ) {
+                        Text("+ Add", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (input.customPlaces.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        input.customPlaces.forEach { place ->
+                            Surface(
+                                onClick = { onRemoveCustomPlace(place) },
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = place,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Text("×", fontWeight = FontWeight.Bold, color = VermilionCrimson)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -229,42 +401,43 @@ fun AiYatraWizardScreen(
                     Text(
                         text = "Temples are syncing from Firestore...",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(16.dp)
                     )
                 }
             }
         } else {
-            items(uiState.temples, key = { it.id }) { temple ->
+            items(filteredTemples, key = { it.id }) { temple ->
                 val selectedIndex = input.selectedTempleIds.indexOf(temple.id)
                 val selected = selectedIndex >= 0
                 val crowd = uiState.liveCrowdMap[temple.id]
                 Surface(
                     onClick = { onToggleTemple(temple.id) },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
                     border = BorderStroke(
                         1.dp,
                         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                     ),
-                    shadowElevation = if (selected) 4.dp else 2.dp,
+                    shadowElevation = if (selected) 3.dp else 1.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         TemplePhotoBanner(
                             imageUrl = temple.imageUrl,
                             contentDescription = temple.name,
                             modifier = Modifier
-                                .size(64.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(60.dp)
+                                .clip(RoundedCornerShape(12.dp))
                         )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(
                                 text = temple.name,
@@ -276,7 +449,9 @@ fun AiYatraWizardScreen(
                             Text(
                                 text = "${temple.city}, ${temple.state} · Hub ${temple.hubStation}",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             LiveCrowdPulseBadge(liveCrowd = crowd)
                         }
@@ -308,46 +483,51 @@ fun AiYatraWizardScreen(
             }
         }
 
-        // 4. Mode, Pace, Group & Budget
+        // 5. Trip Duration & Daily Pacing (Days + Temples per day)
         item {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shadowElevation = 3.dp,
+                shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("3. Preferences & Budget", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        text = "3. Days & Daily Temple Pace",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    CountStepperRow(
+                        label = "Number of Days",
+                        subtitle = "Total trip duration (1–14 days)",
+                        value = input.totalDays,
+                        minValue = 1,
+                        maxValue = 14,
+                        onValueChange = onTotalDaysChange
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    CountStepperRow(
+                        label = "Temples per Day",
+                        subtitle = "Max shrines scheduled each day (1–5)",
+                        value = input.templesPerDay,
+                        minValue = 1,
+                        maxValue = 5,
+                        onValueChange = onTemplesPerDayChange
+                    )
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Preferred Transport", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PreferredModes.forEach { mode ->
-                                val selected = input.preferredMode == mode
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { onPreferredModeChange(mode) },
-                                    label = { Text(mode) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        selectedContainerColor = JadeTint,
-                                        selectedLabelColor = SacredForestJade
-                                    ),
-                                    modifier = Modifier.heightIn(min = 40.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Journey Pace", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = "Journey Pace",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -360,86 +540,195 @@ fun AiYatraWizardScreen(
                                     label = { Text(pace) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        selectedContainerColor = CoralTint,
-                                        selectedLabelColor = CoralSaffron
-                                    ),
-                                    modifier = Modifier.heightIn(min = 40.dp)
+                                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.secondary
+                                    )
                                 )
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // 6. Group Members, Gender (Male / Female) & Exact Ages
+        item {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "4. Members, Gender & Ages",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    CountStepperRow(
+                        label = "Total Members",
+                        subtitle = "${input.adults} adults · ${input.childrenCount} children · ${input.seniorsCount} seniors (60+)",
+                        value = input.totalMembers,
+                        minValue = 1,
+                        maxValue = 12,
+                        onValueChange = onTotalMembersChange
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Adult Pilgrims", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { onAdultsChange(input.adults - 1) },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                PilgrimIcon(PilgrimIcons.MinusLine, contentDescription = "Decrease", modifier = Modifier.size(20.dp))
-                            }
-                            Text(
-                                text = input.adults.toString(),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            IconButton(
-                                onClick = { onAdultsChange(input.adults + 1) },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                PilgrimIcon(PilgrimIcons.AddPlus, contentDescription = "Increase", modifier = Modifier.size(20.dp))
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Senior Citizen Priority", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                            Text(
-                                text = "Prefers gentler transfers, lower berths & ground-floor stays",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = input.hasSeniors,
-                            onCheckedChange = onHasSeniorsChange,
-                            colors = SwitchDefaults.colors(checkedTrackColor = SacredForestJade)
+                        CompactGenderStepper(
+                            label = "Male",
+                            count = input.maleCount,
+                            maxCount = input.totalMembers,
+                            onCountChange = onAdjustMaleCount,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CompactGenderStepper(
+                            label = "Female",
+                            count = input.femaleCount,
+                            maxCount = input.totalMembers,
+                            onCountChange = onAdjustFemaleCount,
+                            modifier = Modifier.weight(1f)
                         )
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                    Text(
+                        text = "Individual Member Ages & Gender",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        input.memberProfiles.forEachIndexed { idx, member ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Member ${idx + 1} · ${member.ageCategory}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            listOf("Male", "Female").forEach { g ->
+                                                val chosen = member.gender.equals(g, ignoreCase = true)
+                                                Surface(
+                                                    onClick = { onUpdateMemberGender(idx, g) },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+                                                ) {
+                                                    Text(
+                                                        text = g,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (chosen) PureWhite else MaterialTheme.colorScheme.onSurface,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Surface(
+                                            onClick = { onUpdateMemberAge(idx, member.age - 1) },
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text("−", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        Text(
+                                            text = "${member.age} yrs",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.width(48.dp)
+                                        )
+                                        Surface(
+                                            onClick = { onUpdateMemberAge(idx, member.age + 1) },
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text("+", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Budget, Transport, Stay Tier & Pilgrim Needs
+        item {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "5. Budget, Transport & Stay Preferences",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Max Total Budget", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Total Budget", style = MaterialTheme.typography.labelLarge)
                             Text(
                                 text = "₹${input.maxBudgetInr}",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         Slider(
                             value = input.maxBudgetInr.toFloat(),
-                            onValueChange = { raw ->
-                                val rounded = ((raw / 500f).roundToInt() * 500).coerceIn(3000, 40000)
-                                onBudgetChange(rounded)
-                            },
-                            valueRange = 3000f..40000f,
+                            onValueChange = { onBudgetChange((it / 500f).roundToInt() * 500) },
+                            valueRange = 3000f..100000f,
                             colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                                thumbColor = SacredSaffron,
+                                activeTrackColor = SacredSaffron
                             )
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -448,15 +737,129 @@ fun AiYatraWizardScreen(
                                 FilterChip(
                                     selected = selected,
                                     onClick = { onBudgetChange(preset) },
-                                    label = { Text("₹$preset") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.primary
-                                    ),
-                                    modifier = Modifier.heightIn(min = 40.dp)
+                                    label = { Text("₹$preset") }
                                 )
                             }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Preferred Transport", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PreferredModes.forEach { mode ->
+                                FilterChip(
+                                    selected = input.preferredMode == mode,
+                                    onClick = { onPreferredModeChange(mode) },
+                                    label = { Text(mode) }
+                                )
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Stay Tier", style = MaterialTheme.typography.labelLarge)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AccommodationTiers.forEach { tier ->
+                                FilterChip(
+                                    selected = input.accommodationType == tier,
+                                    onClick = { onAccommodationTypeChange(tier) },
+                                    label = { Text(tier) }
+                                )
+                            }
+                        }
+                    }
+
+                    PreferenceSwitchRow(
+                        title = "Wheelchair / Palki Assistance",
+                        subtitle = "Priority elevator, battery car & ramp access",
+                        checked = input.wheelchairOrPalkiNeeded,
+                        onCheckedChange = onWheelchairChange
+                    )
+                    PreferenceSwitchRow(
+                        title = "Pure-Veg Satvik Meals Only",
+                        subtitle = "Prioritize temple prasad & satvik dharamshalas",
+                        checked = input.pureVegMealsOnly,
+                        onCheckedChange = onPureVegChange
+                    )
+                    PreferenceSwitchRow(
+                        title = "Include Verified Temple Guide",
+                        subtitle = "Add shrine heritage & ritual assistance",
+                        checked = input.includeLocalGuide,
+                        onCheckedChange = onIncludeGuideChange
+                    )
+
+                    OutlinedTextField(
+                        value = input.specialNotes,
+                        onValueChange = onSpecialNotesChange,
+                        label = { Text("Special Notes (Optional)") },
+                        placeholder = { Text("e.g., Morning darshan preferred, avoid steep steps") },
+                        singleLine = false,
+                        maxLines = 3,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // 8. Live AWS JSON Request Inspector (helps configure backend)
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "AWS API Request Payload",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Live JSON sent to your AWS Lambda endpoint",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("AWS Request JSON", uiState.lastSentRequestJson))
+                                Toast.makeText(context, "Copied AWS Request JSON", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Text("Copy", fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(onClick = { showPayloadPreview = !showPayloadPreview }) {
+                                Text(if (showPayloadPreview) "Hide" else "View", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (showPayloadPreview) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = uiState.lastSentRequestJson,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(12.dp)
+                            )
                         }
                     }
                 }
@@ -481,7 +884,7 @@ fun AiYatraWizardScreen(
             }
         }
 
-        // CTAs: AI Optimize + Manual Editable Board
+        // CTAs: Plan Trip via AWS + Offline Draft Fallback
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
@@ -503,7 +906,7 @@ fun AiYatraWizardScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text("Consulting AWS Yatra Optimizer...")
+                        Text("Planning Trip via AWS API...")
                     } else {
                         PilgrimIcon(
                             imageVector = PilgrimIcons.TransportSpark,
@@ -512,15 +915,16 @@ fun AiYatraWizardScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Optimize Yatra on AWS Cloud",
-                            style = MaterialTheme.typography.titleMedium
+                            text = "Plan Trip with AWS API",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
                 OutlinedButton(
                     onClick = onBuildManualPlan,
-                    enabled = !uiState.isGenerating && input.selectedTempleIds.isNotEmpty(),
+                    enabled = !uiState.isGenerating && (input.selectedTempleIds.isNotEmpty() || input.customPlaces.isNotEmpty()),
                     shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(1.dp, RoyalViolet.copy(alpha = 0.6f)),
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -538,13 +942,141 @@ fun AiYatraWizardScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Build & Drag Custom Plan Manually",
+                        text = "Build Custom Draft Locally (No AWS Needed)",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CountStepperRow(
+    label: String,
+    subtitle: String,
+    value: Int,
+    minValue: Int,
+    maxValue: Int,
+    onValueChange: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(text = label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(
+                onClick = { if (value > minValue) onValueChange(value - 1) },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("−", fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(
+                text = "$value",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Surface(
+                onClick = { if (value < maxValue) onValueChange(value + 1) },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("+", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactGenderStepper(
+    label: String,
+    count: Int,
+    maxCount: Int,
+    onCountChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("$count", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                    onClick = { if (count > 0) onCountChange(count - 1) },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("−", fontWeight = FontWeight.Bold) }
+                }
+                Surface(
+                    onClick = { if (count < maxCount) onCountChange(count + 1) },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("+", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreferenceSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = SacredForestJade)
+        )
     }
 }
 
@@ -562,10 +1094,10 @@ private fun DraggableTempleQueueCard(
     val cardBg = MaterialTheme.colorScheme.surface
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
         color = cardBg,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-        shadowElevation = 4.dp,
+        shadowElevation = 3.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Box(
@@ -573,12 +1105,12 @@ private fun DraggableTempleQueueCard(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), cardBg)
+                        colors = listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f), cardBg)
                     )
                 )
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -598,7 +1130,8 @@ private fun DraggableTempleQueueCard(
                         )
                         Text(
                             text = "Drag to Reorder Stop Sequence",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -626,7 +1159,7 @@ private fun DraggableTempleQueueCard(
                         val temple = templeMap[templeId]
                         val isDragging = draggingIndex == index
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = cardBg,
                             border = BorderStroke(
                                 1.dp,
@@ -704,51 +1237,27 @@ private fun DraggableTempleQueueCard(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = temple?.city ?: templeId,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        text = temple?.name ?: templeId,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = temple?.name ?: "Sacred Shrine",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = temple?.city ?: "",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
                                 IconButton(
-                                    onClick = { if (index > 0) onMove(index, index - 1) },
-                                    enabled = index > 0,
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    PilgrimIcon(
-                                        imageVector = PilgrimIcons.ArrowUp,
-                                        contentDescription = "Move up",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { if (index < selectedIds.lastIndex) onMove(index, index + 1) },
-                                    enabled = index < selectedIds.lastIndex,
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    PilgrimIcon(
-                                        imageVector = PilgrimIcons.ArrowDown,
-                                        contentDescription = "Move down",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                IconButton(
                                     onClick = { onRemove(templeId) },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     PilgrimIcon(
-                                        imageVector = PilgrimIcons.CloseCross,
+                                        imageVector = PilgrimIcons.RemoveCircle,
                                         contentDescription = "Remove stop",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = VermilionCrimson,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

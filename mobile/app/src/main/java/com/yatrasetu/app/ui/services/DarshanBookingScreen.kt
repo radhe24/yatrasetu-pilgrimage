@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.LiveCrowd
 import com.yatrasetu.app.domain.model.ServiceType
@@ -155,6 +158,7 @@ fun DarshanBookingScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (selectedTemple != null) {
                 Surface(
@@ -166,26 +170,29 @@ fun DarshanBookingScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (totalAmount == 0) "Free Pass" else "₹$totalAmount",
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                             Text(
                                 text = if (selectedSlotObj == null) {
                                     "Select a live DB slot above"
                                 } else if (!slotBookable) {
-                                    "Slot closed / insufficient capacity (${selectedSlotObj.remainingSeats} left)"
+                                    "Slot closed / full (${selectedSlotObj.remainingSeats} left)"
                                 } else {
-                                    "$devoteeCount devotee(s) · $selectedDate · ${selectedSlotObj.label}"
+                                    "$devoteeCount pax · $selectedDate · ${selectedSlotObj.label}"
                                 },
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                                 color = if (slotBookable || selectedSlotObj == null) {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 } else {
@@ -213,9 +220,10 @@ fun DarshanBookingScreen(
                                 },
                                 enabled = slotBookable,
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.heightIn(min = 52.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("+ Cart")
+                                Text("+ Cart", maxLines = 1, softWrap = false)
                             }
 
                             Button(
@@ -237,9 +245,10 @@ fun DarshanBookingScreen(
                                 enabled = !uiState.isSubmitting && slotBookable,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.heightIn(min = 52.dp)
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Book Now")
+                                Text("Book Now", maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -251,9 +260,10 @@ fun DarshanBookingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(bottom = innerPadding.calculateBottomPadding()),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .padding(innerPadding)
+                .imePadding(),
+            contentPadding = PaddingValues(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Row(

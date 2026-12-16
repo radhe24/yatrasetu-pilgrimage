@@ -35,6 +35,15 @@
         <package android:name="com.axis.mobile" />
         <package android:name="com.sbi.lotusintouch" />
         <package android:name="com.snapwork.hdfc" />
+        <package android:name="com.google.android.apps.maps" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
     </queries>
 
     <application

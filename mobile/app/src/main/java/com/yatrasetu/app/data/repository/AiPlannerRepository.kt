@@ -1,12 +1,13 @@
 package com.yatrasetu.app.data.repository
 
-import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import com.google.gson.JsonParser
 import com.yatrasetu.app.data.local.PreferencesManager
 import com.yatrasetu.app.data.remote.TripPlannerApi
 import com.yatrasetu.app.domain.model.BookingRecord
 import com.yatrasetu.app.domain.model.LambdaPlanRequest
 import com.yatrasetu.app.domain.model.LambdaPlanResponse
+import com.yatrasetu.app.domain.model.LambdaRerouteRequest
 import com.yatrasetu.app.domain.model.LambdaTripLeg
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.TripRecord
@@ -21,34 +22,42 @@ class AiPlannerRepository(
     private val preferencesManager: PreferencesManager,
     private val bookingRepository: BookingRepository
 ) {
-    private val gson = Gson()
+    private val gson = GsonBuilder().create()
+    private val prettyGson = GsonBuilder().setPrettyPrinting().create()
 
     suspend fun generatePlan(request: LambdaPlanRequest): Result<LambdaPlanResponse> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val endpoint = preferencesManager.lambdaEndpointUrl.first()
-                val response = try {
-                    tripPlannerApi.planYatra(endpoint, request)
-                } catch (httpEx: HttpException) {
-                    val rawBody = runCatching { httpEx.response()?.errorBody()?.string() }.getOrNull()
-                    val serverMsg = extractServerErrorMessage(rawBody)
-                    val code = httpEx.code()
-                    val hint = if (code == 500 || code == 504) {
-                        " (Check AWS Lambda timeout ≥15s & CloudWatch logs)"
-                    } else {
-                        ""
-                    }
-                    error("AWS API HTTP $code: ${serverMsg ?: httpEx.message()}$hint")
+        executePlannerCall { endpoint -> tripPlannerApi.planYatra(endpoint, request) }
+
+    suspend fun reroutePlan(request: LambdaRerouteRequest): Result<LambdaPlanResponse> =
+        executePlannerCall { endpoint -> tripPlannerApi.rerouteYatra(endpoint, request) }
+
+    private suspend fun executePlannerCall(
+        call: suspend (String) -> LambdaPlanResponse
+    ): Result<LambdaPlanResponse> = withContext(Dispatchers.IO) {
+        runCatching {
+            val endpoint = preferencesManager.lambdaEndpointUrl.first()
+            val response = try {
+                call(endpoint)
+            } catch (httpEx: HttpException) {
+                val rawBody = runCatching { httpEx.response()?.errorBody()?.string() }.getOrNull()
+                val serverMsg = extractServerErrorMessage(rawBody)
+                val code = httpEx.code()
+                val hint = if (code == 500 || code == 504) {
+                    " (Check AWS Lambda timeout ≥15s & CloudWatch logs)"
+                } else {
+                    ""
                 }
-                if (!response.error.isNullOrBlank()) {
-                    error(response.error)
-                }
-                if (response.days.isEmpty()) {
-                    error("Optimizer returned an empty itinerary. Please adjust temples or budget and retry.")
-                }
-                response
+                error("AWS API HTTP $code: ${serverMsg ?: httpEx.message()}$hint")
             }
+            if (!response.error.isNullOrBlank()) {
+                error(response.error)
+            }
+            if (response.days.isEmpty()) {
+                error("Optimizer returned an empty itinerary. Please adjust temples or budget and retry.")
+            }
+            response
         }
+    }
 
     private fun extractServerErrorMessage(rawBody: String?): String? {
         if (rawBody.isNullOrBlank()) return null
@@ -128,6 +137,12 @@ class AiPlannerRepository(
         return Result.success(trip)
     }
 
+    fun serializeRequestPretty(request: LambdaPlanRequest): String =
+        prettyGson.toJson(request)
+
+    fun serializeRerouteRequestPretty(request: LambdaRerouteRequest): String =
+        prettyGson.toJson(request)
+
     fun buildCartItemsFromPlan(
         uid: String,
         tripId: String,
@@ -135,7 +150,7 @@ class AiPlannerRepository(
         plan: LambdaPlanResponse
     ): List<com.yatrasetu.app.domain.model.BookingCartItem> {
         val now = System.currentTimeMillis()
-        val pax = request.adults.coerceAtLeast(1)
+        val pax = maxOf(request.totalMembers, request.adults).coerceAtLeast(1)
         val items = mutableListOf<com.yatrasetu.app.domain.model.BookingCartItem>()
         plan.days.forEach { day ->
             day.legs.forEachIndexed { legIdx, leg ->

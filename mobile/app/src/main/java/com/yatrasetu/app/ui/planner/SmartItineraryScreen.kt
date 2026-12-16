@@ -1,8 +1,11 @@
 package com.yatrasetu.app.ui.planner
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -52,26 +56,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
@@ -82,10 +76,8 @@ import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.JadeTint
-import com.yatrasetu.app.ui.theme.LocalIsDarkTheme
 import com.yatrasetu.app.ui.theme.PureWhite
 import com.yatrasetu.app.ui.theme.SacredForestJade
-import com.yatrasetu.app.ui.theme.SacredSaffron
 import com.yatrasetu.app.ui.theme.VermilionCrimson
 
 private data class LegEditTarget(
@@ -108,6 +100,7 @@ fun SmartItineraryScreen(
     onEditInputs: () -> Unit,
     onResetToOriginal: () -> Unit,
     onOptimizeWithAi: () -> Unit,
+    onRerouteWithAws: () -> Unit = {},
     onMoveLegWithinDay: (dayIndex: Int, fromIndex: Int, toIndex: Int) -> Unit,
     onMoveLegToDay: (fromDayIndex: Int, legIndex: Int, toDayIndex: Int) -> Unit,
     onUpdateLeg: (dayIndex: Int, legIndex: Int, updatedLeg: LambdaTripLeg) -> Unit,
@@ -125,6 +118,7 @@ fun SmartItineraryScreen(
     var activeLegEdit by remember { mutableStateOf<LegEditTarget?>(null) }
     var activeMetaEdit by remember { mutableStateOf<DayMetaEditTarget?>(null) }
     var moveLegTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var showReroutePayload by remember { mutableStateOf(false) }
 
     activeLegEdit?.let { target ->
         EditOrAddLegDialog(
@@ -202,7 +196,8 @@ fun SmartItineraryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .imePadding(),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -340,7 +335,9 @@ fun SmartItineraryScreen(
                                 )
                             }
                             Surface(
-                                onClick = onOptimizeWithAi,
+                                onClick = {
+                                    if (uiState.isPlanCustomized) onRerouteWithAws() else onOptimizeWithAi()
+                                },
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
@@ -349,7 +346,7 @@ fun SmartItineraryScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    if (uiState.isGenerating) {
+                                    if (uiState.isGenerating || uiState.isRerouting) {
                                         CircularProgressIndicator(
                                             strokeWidth = 2.dp,
                                             color = MaterialTheme.colorScheme.primary,
@@ -364,7 +361,12 @@ fun SmartItineraryScreen(
                                         )
                                     }
                                     Text(
-                                        text = if (uiState.isGenerating) "Optimizing" else "AI Optimize",
+                                        text = when {
+                                            uiState.isRerouting -> "Rerouting..."
+                                            uiState.isGenerating -> "Optimizing"
+                                            uiState.isPlanCustomized -> "Recalculate AWS"
+                                            else -> "AI Optimize"
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
@@ -374,13 +376,24 @@ fun SmartItineraryScreen(
                         }
                     }
 
-                    // Visual Route Map Canvas matching Image 3
-                    VisualRouteMapCanvas(
-                        days = plan.days,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                    val plannedWaypoints = remember(
+                        uiState.input.originCity,
+                        plan,
+                        uiState.temples,
+                        uiState.input.selectedTempleIds
+                    ) {
+                        buildPlannedItineraryWaypoints(
+                            originCity = uiState.input.originCity,
+                            plan = plan,
+                            temples = uiState.temples,
+                            fallbackTempleIds = uiState.input.selectedTempleIds
+                        )
+                    }
+
+                    LiveTripRouteMapCard(
+                        title = "Complete Trip Route & Google Maps",
+                        waypoints = plannedWaypoints,
+                        mapHeight = 230.dp
                     )
 
                     Row(
@@ -415,6 +428,89 @@ fun SmartItineraryScreen(
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
+                        }
+                    }
+
+                    if (plan.dateReason.isNotBlank()) {
+                        Text(
+                            text = plan.dateReason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (uiState.isRerouting || uiState.rerouteStatusMessage != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (uiState.isRerouting) {
+                                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                                }
+                                Text(
+                                    text = if (uiState.isRerouting) {
+                                        "Sending reordered route to AWS Lambda to recalculate cabs & fares..."
+                                    } else {
+                                        uiState.rerouteStatusMessage.orEmpty()
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    if (uiState.lastRerouteRequestJson.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "AWS Reroute Payload",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(
+                                        ClipData.newPlainText("AWS Reroute JSON", uiState.lastRerouteRequestJson)
+                                    )
+                                    Toast.makeText(context, "Copied Reroute JSON", Toast.LENGTH_SHORT).show()
+                                }) {
+                                    Text("Copy JSON", style = MaterialTheme.typography.labelMedium)
+                                }
+                                TextButton(onClick = { showReroutePayload = !showReroutePayload }) {
+                                    Text(
+                                        if (showReroutePayload) "Hide" else "View",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            }
+                        }
+                        if (showReroutePayload) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = uiState.lastRerouteRequestJson,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -542,107 +638,6 @@ fun SmartItineraryScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun VisualRouteMapCanvas(
-    days: List<LambdaTripDay>,
-    modifier: Modifier = Modifier
-) {
-    val isDark = LocalIsDarkTheme.current
-    val textMeasurer = rememberTextMeasurer()
-    val mapBg = if (isDark) Color(0xFF1E2923) else Color(0xFFEAF3E8)
-    val roadColor = if (isDark) Color(0xFF2D3E35) else Color(0xFFD5E4D2)
-    val waterColor = if (isDark) Color(0xFF1B3347) else Color(0xFFCDE7F6)
-    val pinBg = SacredSaffron
-
-    Canvas(modifier = modifier.background(mapBg)) {
-        val w = size.width
-        val h = size.height
-
-        // Subtle stylized map roads & river ribbon
-        drawRect(
-            color = waterColor,
-            topLeft = Offset(0f, h * 0.72f),
-            size = Size(w * 0.34f, h * 0.28f)
-        )
-        for (i in 1..4) {
-            val y = h * (i / 5f)
-            drawLine(roadColor, Offset(0f, y), Offset(w, y - h * 0.08f), strokeWidth = 4f)
-        }
-        for (j in 1..4) {
-            val x = w * (j / 5f)
-            drawLine(roadColor, Offset(x, 0f), Offset(x + w * 0.05f, h), strokeWidth = 3f)
-        }
-
-        val count = days.size.coerceAtLeast(1)
-        val anchors = (0 until count).map { idx ->
-            val t = if (count == 1) 0.5f else (0.18f + (idx.toFloat() / (count - 1)) * 0.64f)
-            val yWave = when (idx % 3) {
-                0 -> 0.34f
-                1 -> 0.56f
-                else -> 0.38f
-            }
-            Offset(w * t, h * yWave)
-        }
-
-        // Smooth curved saffron pilgrimage path connecting Day pins
-        if (anchors.size >= 2) {
-            val path = Path().apply {
-                moveTo(anchors.first().x, anchors.first().y)
-                for (i in 0 until anchors.size - 1) {
-                    val p0 = anchors[i]
-                    val p1 = anchors[i + 1]
-                    val ctrlX = (p0.x + p1.x) / 2f
-                    cubicTo(ctrlX, p0.y - 26f, ctrlX, p1.y + 26f, p1.x, p1.y)
-                }
-            }
-            drawPath(
-                path = path,
-                color = pinBg,
-                style = Stroke(
-                    width = 6f,
-                    cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 10f), 0f)
-                )
-            )
-        }
-
-        // Day Pin Badges ("Day 1", "Day 2", "Day 3")
-        anchors.forEachIndexed { idx, center ->
-            val label = "Day ${days.getOrNull(idx)?.dayNumber ?: (idx + 1)}"
-            val measured = textMeasurer.measure(
-                text = label,
-                style = TextStyle(
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            val padH = 18f
-            val padV = 9f
-            val pillW = measured.size.width + padH * 2
-            val pillH = measured.size.height + padV * 2
-            val topLeft = Offset(center.x - pillW / 2f, center.y - pillH / 2f)
-
-            drawRoundRect(
-                color = Color.Black.copy(alpha = 0.14f),
-                topLeft = Offset(topLeft.x + 2f, topLeft.y + 4f),
-                size = Size(pillW, pillH),
-                cornerRadius = CornerRadius(pillH / 2f, pillH / 2f)
-            )
-            drawRoundRect(
-                color = pinBg,
-                topLeft = topLeft,
-                size = Size(pillW, pillH),
-                cornerRadius = CornerRadius(pillH / 2f, pillH / 2f)
-            )
-            drawText(
-                textLayoutResult = measured,
-                topLeft = Offset(topLeft.x + padH, topLeft.y + padV)
-            )
         }
     }
 }
@@ -835,16 +830,19 @@ private fun DayItineraryCard(
                             }
 
                             if (totalDays > 1) {
-                                Text(
-                                    text = "D${dayIndex + 1}⇄",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable { onMoveLegToOtherDay(legIdx) }
-                                        .padding(horizontal = 4.dp, vertical = 4.dp)
-                                )
+                                Surface(
+                                    onClick = { onMoveLegToOtherDay(legIdx) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                                ) {
+                                    Text(
+                                        text = "Move D${dayIndex + 1}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)
+                                    )
+                                }
                             }
 
                             IconButton(

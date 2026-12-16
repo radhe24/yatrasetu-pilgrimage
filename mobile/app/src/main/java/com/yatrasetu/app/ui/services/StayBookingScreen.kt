@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.Stay
@@ -112,8 +115,10 @@ fun StayBookingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 36.dp),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -291,11 +296,7 @@ fun StayBookingScreen(
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column {
                             Text(
                                 text = "₹$customTotal total",
@@ -306,10 +307,15 @@ fun StayBookingScreen(
                             Text(
                                 text = "${tier.third} · $nights nt × $rooms rm",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             androidx.compose.material3.OutlinedButton(
                                 onClick = {
                                     onAddToCart(
@@ -324,9 +330,10 @@ fun StayBookingScreen(
                                         customTotal
                                     )
                                 },
-                                shape = RoundedCornerShape(14.dp)
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("+ Cart")
+                                Text("+ Cart", maxLines = 1, softWrap = false)
                             }
                             Button(
                                 onClick = {
@@ -344,9 +351,12 @@ fun StayBookingScreen(
                                 },
                                 enabled = !uiState.isSubmitting,
                                 shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
                             ) {
-                                Text("Book")
+                                Text("Book Now", maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -513,11 +523,7 @@ private fun StayOptionCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column {
                     Text(
                         text = "₹$total total",
@@ -528,26 +534,33 @@ private fun StayOptionCard(
                     Text(
                         text = "₹${stay.pricePerNight}/night × $nights night(s) × $rooms room(s)",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     androidx.compose.material3.OutlinedButton(
                         onClick = onAddCart,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("+ Cart")
+                        Text("+ Cart", maxLines = 1, softWrap = false)
                     }
                     Button(
                         onClick = onBook,
                         enabled = !isSubmitting,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Text("Reserve")
+                        Text("Reserve", maxLines = 1, softWrap = false)
                     }
                 }
             }

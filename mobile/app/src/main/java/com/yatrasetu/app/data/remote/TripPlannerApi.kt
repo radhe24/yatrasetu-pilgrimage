@@ -3,6 +3,7 @@ package com.yatrasetu.app.data.remote
 import com.yatrasetu.app.config.AppConfig
 import com.yatrasetu.app.domain.model.LambdaPlanRequest
 import com.yatrasetu.app.domain.model.LambdaPlanResponse
+import com.yatrasetu.app.domain.model.LambdaRerouteRequest
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -17,6 +18,12 @@ interface TripPlannerApi {
     suspend fun planYatra(
         @Url endpointUrl: String,
         @Body request: LambdaPlanRequest
+    ): LambdaPlanResponse
+
+    @POST
+    suspend fun rerouteYatra(
+        @Url endpointUrl: String,
+        @Body request: LambdaRerouteRequest
     ): LambdaPlanResponse
 
     companion object {

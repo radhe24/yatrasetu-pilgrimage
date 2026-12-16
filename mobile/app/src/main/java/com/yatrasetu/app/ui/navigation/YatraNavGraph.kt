@@ -213,9 +213,17 @@ fun YatraMainShell(
     val addServiceToCart: (
         String, ServiceType, String, String, String, String, Int, Boolean, Int
     ) -> Unit = { tid, svc, title, sub, dt, slot, pax, sen, amt ->
+        val wasEditing = checkoutViewModel.hasPendingEditCartItem()
         val item = toCartItem(tid, svc, title, sub, dt, slot, pax, sen, amt)
         checkoutViewModel.addItemToCart(item) {
-            Toast.makeText(context, "Added ${svc.label} to Booking Cart", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                if (wasEditing) "Updated ${svc.label} in Cart" else "Added ${svc.label} to Booking Cart",
+                Toast.LENGTH_SHORT
+            ).show()
+            if (wasEditing) {
+                navController.popBackStack()
+            }
         }
     }
 
@@ -252,6 +260,9 @@ fun YatraMainShell(
                     },
                     onOpenService = { serviceType ->
                         navController.navigate(YatraRoutes.serviceBooking(serviceType))
+                    },
+                    onOpenServiceWithTemple = { serviceType, tid ->
+                        navController.navigate(YatraRoutes.serviceBooking(serviceType, tid))
                     },
                     onOpenAllServicesHub = {
                         navController.navigate(YatraRoutes.SERVICES)
@@ -350,7 +361,10 @@ fun YatraMainShell(
                         onOpenCart = openCartCheckout,
                         onTempleSelected = servicesViewModel::selectDarshanTemple,
                         onSeedStarterSlotsIfEmpty = servicesViewModel::seedStarterSlotsIfEmpty,
-                        onBack = { navController.popBackStack() },
+                        onBack = {
+                            checkoutViewModel.clearPendingEditCartItem()
+                            navController.popBackStack()
+                        },
                         onSubmitDarshanWithSlot = { tid, title, sub, dt, slotId, slotLabel, slotTiming, pax, sen, amt ->
                             val item = toCartItem(tid, ServiceType.DARSHAN, title, sub, dt, slotTiming, pax, sen, amt)
                                 .copy(
@@ -365,6 +379,7 @@ fun YatraMainShell(
                             }
                         },
                         onAddDarshanToCartWithSlot = { tid, title, sub, dt, slotId, slotLabel, slotTiming, pax, sen, amt ->
+                            val wasEditing = checkoutViewModel.hasPendingEditCartItem()
                             val item = toCartItem(tid, ServiceType.DARSHAN, title, sub, dt, slotTiming, pax, sen, amt)
                                 .copy(
                                     serviceDetails = mapOf(
@@ -374,7 +389,14 @@ fun YatraMainShell(
                                     )
                                 )
                             checkoutViewModel.addItemToCart(item) {
-                                Toast.makeText(context, "Added Darshan ($slotLabel) to Cart", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (wasEditing) "Updated Darshan ($slotLabel) in Cart" else "Added Darshan ($slotLabel) to Cart",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                if (wasEditing) {
+                                    navController.popBackStack()
+                                }
                             }
                         }
                     )
@@ -382,7 +404,10 @@ fun YatraMainShell(
                         uiState = servicesState,
                         cartCount = checkoutState.cartCount,
                         onOpenCart = openCartCheckout,
-                        onBack = { navController.popBackStack() },
+                        onBack = {
+                            checkoutViewModel.clearPendingEditCartItem()
+                            navController.popBackStack()
+                        },
                         onSubmitBooking = startServiceCheckout,
                         onAddToCart = addServiceToCart
                     )
@@ -391,7 +416,10 @@ fun YatraMainShell(
                         initialTempleId = templeId,
                         cartCount = checkoutState.cartCount,
                         onOpenCart = openCartCheckout,
-                        onBack = { navController.popBackStack() },
+                        onBack = {
+                            checkoutViewModel.clearPendingEditCartItem()
+                            navController.popBackStack()
+                        },
                         onSubmitBooking = startServiceCheckout,
                         onAddToCart = addServiceToCart
                     )
@@ -399,7 +427,10 @@ fun YatraMainShell(
                         uiState = servicesState,
                         cartCount = checkoutState.cartCount,
                         onOpenCart = openCartCheckout,
-                        onBack = { navController.popBackStack() },
+                        onBack = {
+                            checkoutViewModel.clearPendingEditCartItem()
+                            navController.popBackStack()
+                        },
                         onSubmitBooking = startServiceCheckout,
                         onAddToCart = addServiceToCart
                     )
@@ -407,7 +438,10 @@ fun YatraMainShell(
                         uiState = servicesState,
                         cartCount = checkoutState.cartCount,
                         onOpenCart = openCartCheckout,
-                        onBack = { navController.popBackStack() },
+                        onBack = {
+                            checkoutViewModel.clearPendingEditCartItem()
+                            navController.popBackStack()
+                        },
                         onSubmitBooking = startServiceCheckout,
                         onAddToCart = addServiceToCart
                     )
@@ -415,7 +449,10 @@ fun YatraMainShell(
                         uiState = servicesState,
                         cartCount = checkoutState.cartCount,
                         onOpenCart = openCartCheckout,
-                        onBack = { navController.popBackStack() },
+                        onBack = {
+                            checkoutViewModel.clearPendingEditCartItem()
+                            navController.popBackStack()
+                        },
                         onSubmitBooking = startServiceCheckout,
                         onAddToCart = addServiceToCart
                     )
@@ -428,6 +465,15 @@ fun YatraMainShell(
                     onBack = { navController.popBackStack() },
                     onNavigateStep = checkoutViewModel::backToStep,
                     onRemoveCartItem = checkoutViewModel::removeCartItem,
+                    onEditCartItem = { item ->
+                        checkoutViewModel.beginEditCartItem(item.itemId)
+                        navController.navigate(
+                            YatraRoutes.serviceBooking(
+                                ServiceType.fromCode(item.serviceType),
+                                item.templeId
+                            )
+                        )
+                    },
                     onClearCart = checkoutViewModel::clearCart,
                     onProceedToDetails = checkoutViewModel::proceedToDetailsStep,
                     onUpdatePhone = checkoutViewModel::updateContactPhone,
@@ -460,12 +506,25 @@ fun YatraMainShell(
                     AiYatraWizardScreen(
                         uiState = plannerState,
                         onOriginCitySelected = aiPlannerViewModel::setOriginCity,
+                        onStartDateChange = aiPlannerViewModel::setStartDate,
                         onToggleTemple = aiPlannerViewModel::toggleTemple,
                         onMoveSelectedTemple = aiPlannerViewModel::moveSelectedTemple,
+                        onAddCustomPlace = aiPlannerViewModel::addCustomPlace,
+                        onRemoveCustomPlace = aiPlannerViewModel::removeCustomPlace,
+                        onTotalDaysChange = aiPlannerViewModel::setTotalDays,
+                        onTemplesPerDayChange = aiPlannerViewModel::setTemplesPerDay,
+                        onTotalMembersChange = aiPlannerViewModel::setTotalMembers,
+                        onAdjustMaleCount = aiPlannerViewModel::adjustMaleCount,
+                        onAdjustFemaleCount = aiPlannerViewModel::adjustFemaleCount,
+                        onUpdateMemberAge = aiPlannerViewModel::updateMemberAge,
+                        onUpdateMemberGender = aiPlannerViewModel::updateMemberGender,
                         onPreferredModeChange = aiPlannerViewModel::setPreferredMode,
                         onTravelPaceChange = aiPlannerViewModel::setTravelPace,
-                        onAdultsChange = aiPlannerViewModel::setAdults,
-                        onHasSeniorsChange = aiPlannerViewModel::setHasSeniors,
+                        onAccommodationTypeChange = aiPlannerViewModel::setAccommodationType,
+                        onWheelchairChange = aiPlannerViewModel::setWheelchairOrPalki,
+                        onPureVegChange = aiPlannerViewModel::setPureVegMealsOnly,
+                        onIncludeGuideChange = aiPlannerViewModel::setIncludeLocalGuide,
+                        onSpecialNotesChange = aiPlannerViewModel::setSpecialNotes,
                         onBudgetChange = aiPlannerViewModel::setMaxBudgetInr,
                         onGeneratePlan = aiPlannerViewModel::generatePlan,
                         onBuildManualPlan = aiPlannerViewModel::buildManualDraftPlan
@@ -479,6 +538,7 @@ fun YatraMainShell(
                         onEditInputs = aiPlannerViewModel::backToWizard,
                         onResetToOriginal = aiPlannerViewModel::resetPlanToOriginal,
                         onOptimizeWithAi = aiPlannerViewModel::generatePlan,
+                        onRerouteWithAws = { aiPlannerViewModel.rerouteWithAwsNow("User requested route recalculation") },
                         onMoveLegWithinDay = aiPlannerViewModel::moveLegWithinDay,
                         onMoveLegToDay = aiPlannerViewModel::moveLegToDay,
                         onUpdateLeg = aiPlannerViewModel::updateLeg,

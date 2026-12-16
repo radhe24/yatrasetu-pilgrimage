@@ -435,16 +435,77 @@ data class CrowdAlertItem(
 )
 
 // Exact AWS Lambda API Contract
+data class LambdaMemberProfile(
+    val memberIndex: Int = 1,
+    val gender: String = "Male", // "Male" | "Female" | "Other"
+    val age: Int = 30,
+    val ageCategory: String = "Adult" // "Child" | "Adult" | "Senior"
+)
+
 data class LambdaPlanRequest(
+    val action: String = "PLAN_TRIP",
     val originCity: String,
     val originCoords: List<Double>? = null, // Optional [lng, lat]
     val templeIds: List<String>,
-    val adults: Int,
-    val hasSeniors: Boolean,
-    val maxBudgetInr: Int
+    val customPlaces: List<String> = emptyList(),
+    val startDate: String = "",
+    val totalDays: Int = 3,
+    val templesPerDay: Int = 2,
+    val totalMembers: Int = 2,
+    val adults: Int = 2,
+    val childrenCount: Int = 0,
+    val seniorsCount: Int = 0,
+    val maleCount: Int = 1,
+    val femaleCount: Int = 1,
+    val ages: List<Int> = emptyList(),
+    val members: List<LambdaMemberProfile> = emptyList(),
+    val hasSeniors: Boolean = false,
+    val maxBudgetInr: Int,
+    val preferredTransport: String = "Smart Mix",
+    val travelPace: String = "Relaxed",
+    val accommodationType: String = "Standard Family",
+    val wheelchairOrPalkiNeeded: Boolean = false,
+    val pureVegMealsOnly: Boolean = true,
+    val includeLocalGuide: Boolean = false,
+    val specialNotes: String = ""
+)
+
+data class LambdaRerouteDayInput(
+    val dayNumber: Int,
+    val title: String,
+    val templeIds: List<String> = emptyList(),
+    val legs: List<LambdaTripLeg> = emptyList()
+)
+
+data class LambdaRerouteRequest(
+    val action: String = "REROUTE_PLAN",
+    val originCity: String,
+    val originCoords: List<Double>? = null,
+    val templeIds: List<String>,
+    val customPlaces: List<String> = emptyList(),
+    val startDate: String = "",
+    val totalDays: Int = 3,
+    val templesPerDay: Int = 2,
+    val totalMembers: Int = 2,
+    val adults: Int = 2,
+    val childrenCount: Int = 0,
+    val seniorsCount: Int = 0,
+    val maleCount: Int = 1,
+    val femaleCount: Int = 1,
+    val ages: List<Int> = emptyList(),
+    val hasSeniors: Boolean = false,
+    val maxBudgetInr: Int,
+    val preferredTransport: String = "Smart Mix",
+    val travelPace: String = "Relaxed",
+    val accommodationType: String = "Standard Family",
+    val wheelchairOrPalkiNeeded: Boolean = false,
+    val pureVegMealsOnly: Boolean = true,
+    val changeSummary: String = "",
+    val reorderedDays: List<LambdaRerouteDayInput> = emptyList()
 )
 
 data class LambdaPlanResponse(
+    val action: String? = null,
     val recommendedDates: String = "",
     val dateReason: String = "",
     val distanceSource: String = "",

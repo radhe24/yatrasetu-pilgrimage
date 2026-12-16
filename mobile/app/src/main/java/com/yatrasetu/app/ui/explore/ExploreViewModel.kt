@@ -8,13 +8,16 @@ import com.yatrasetu.app.data.repository.BookingRepository
 import com.yatrasetu.app.data.repository.CatalogRepository
 import com.yatrasetu.app.data.seed.FirestoreSeeder
 import com.yatrasetu.app.domain.model.BookingRecord
+import com.yatrasetu.app.domain.model.Bus
 import com.yatrasetu.app.domain.model.CircuitPreset
 import com.yatrasetu.app.domain.model.CrowdAlertItem
+import com.yatrasetu.app.domain.model.Flight
 import com.yatrasetu.app.domain.model.LiveCrowd
 import com.yatrasetu.app.domain.model.PilgrimGuide
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.Stay
 import com.yatrasetu.app.domain.model.Temple
+import com.yatrasetu.app.domain.model.Train
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,10 +34,33 @@ enum class ExploreFilter(val label: String) {
     NORTH("North India")
 }
 
+enum class SearchResultKind(val label: String) {
+    TEMPLE("Temple"),
+    STAY("Hotel"),
+    TRAIN("Train"),
+    BUS("Bus"),
+    FLIGHT("Flight"),
+    DARSHAN("Darshan"),
+    CAB("Cab / Ride"),
+    GUIDE("Guide")
+}
+
+data class SearchDropdownResult(
+    val id: String,
+    val kind: SearchResultKind,
+    val title: String,
+    val subtitle: String,
+    val priceOrBadge: String = "",
+    val imageUrl: String? = null,
+    val templeId: String = "",
+    val serviceType: ServiceType? = null
+)
+
 data class ExploreUiState(
     val temples: List<Temple> = emptyList(),
     val filteredTemples: List<Temple> = emptyList(),
     val popularTemples: List<Temple> = emptyList(),
+    val searchResults: List<SearchDropdownResult> = emptyList(),
     val liveCrowdMap: Map<String, LiveCrowd> = emptyMap(),
     val allStays: List<Stay> = emptyList(),
     val guides: List<PilgrimGuide> = emptyList(),
@@ -102,13 +128,24 @@ class ExploreViewModel(
         }
     }
 
+    private val transportFlow = combine(
+        catalogRepository.observeGuides(),
+        catalogRepository.observeTrains(),
+        catalogRepository.observeBuses(),
+        catalogRepository.observeFlights()
+    ) { guides, trains, buses, flights ->
+        TransportBundle(guides, trains, buses, flights)
+    }
+
     val uiState: StateFlow<ExploreUiState> = combine(
         combine(
             catalogRepository.observeTemples(),
             catalogRepository.observeLiveCrowdMap(),
             catalogRepository.observeStays(),
-            catalogRepository.observeGuides()
-        ) { t, c, s, g -> CatalogHomeBundle(t, c, s, g) },
+            transportFlow
+        ) { t, c, s, trans ->
+            CatalogHomeBundle(t, c, s, trans.guides, trans.trains, trans.buses, trans.flights)
+        },
         bookingRepository.observeUserBookings(uid),
         combine(searchQuery, selectedFilter) { q, f -> q to f },
         combine(isSeeding, seedMessage, selectedTicketIdForDialog) { s, m, tid -> Triple(s, m, tid) }
@@ -124,6 +161,8 @@ class ExploreViewModel(
                 else -> 10
             }
         }
+        val templeById = orderedPopular.associateBy { it.id }
+
         val filtered = orderedPopular.filter { temple ->
             val matchesQuery = trimmed.isEmpty() ||
                 temple.name.contains(trimmed, ignoreCase = true) ||
@@ -139,6 +178,186 @@ class ExploreViewModel(
                 ExploreFilter.NORTH -> temple.state !in SouthStates
             }
             matchesQuery && matchesFilter
+        }
+
+        val searchResults = if (trimmed.isEmpty()) {
+            emptyList()
+        } else {
+            buildList {
+                // 1. Temples (with shrine photo)
+                orderedPopular.filter { t ->
+                    t.name.contains(trimmed, ignoreCase = true) ||
+                        t.city.contains(trimmed, ignoreCase = true) ||
+                        t.state.contains(trimmed, ignoreCase = true) ||
+                        t.hubStation.contains(trimmed, ignoreCase = true) ||
+                        trimmed.contains("temple", ignoreCase = true)
+                }.take(4).forEach { temple ->
+                    val crowd = catalog.crowdMap[temple.id]
+                    add(
+                        SearchDropdownResult(
+                            id = "temple_${temple.id}",
+                            kind = SearchResultKind.TEMPLE,
+                            title = temple.name,
+                            subtitle = "${temple.city}, ${temple.state}",
+                            priceOrBadge = crowd?.let { "~${it.waitMins}m wait" } ?: temple.hubStation,
+                            imageUrl = temple.imageUrl,
+                            templeId = temple.id,
+                            serviceType = null
+                        )
+                    )
+                }
+
+                // 2. Hotels & Dharamshalas (with linked shrine/stay photo)
+                catalog.stays.filter { s ->
+                    s.name.contains(trimmed, ignoreCase = true) ||
+                        s.city.contains(trimmed, ignoreCase = true) ||
+                        s.category.contains(trimmed, ignoreCase = true) ||
+                        trimmed.contains("hotel", ignoreCase = true) ||
+                        trimmed.contains("stay", ignoreCase = true) ||
+                        trimmed.contains("room", ignoreCase = true)
+                }.take(3).forEach { stay ->
+                    add(
+                        SearchDropdownResult(
+                            id = "stay_${stay.id}",
+                            kind = SearchResultKind.STAY,
+                            title = stay.name,
+                            subtitle = "${stay.city} · ${stay.distanceToTempleM}m to shrine",
+                            priceOrBadge = "₹${stay.pricePerNight}/nt",
+                            imageUrl = templeById[stay.templeId]?.imageUrl,
+                            templeId = stay.templeId,
+                            serviceType = ServiceType.STAY
+                        )
+                    )
+                }
+
+                // 3. Darshan Slots
+                val matchingDarshanTemples = orderedPopular.filter { t ->
+                    t.name.contains(trimmed, ignoreCase = true) ||
+                        t.city.contains(trimmed, ignoreCase = true)
+                }
+                if (trimmed.contains("darshan", ignoreCase = true) || matchingDarshanTemples.isNotEmpty()) {
+                    val target = matchingDarshanTemples.firstOrNull() ?: orderedPopular.firstOrNull()
+                    if (target != null) {
+                        add(
+                            SearchDropdownResult(
+                                id = "darshan_${target.id}",
+                                kind = SearchResultKind.DARSHAN,
+                                title = "Darshan Slots · ${target.name}",
+                                subtitle = target.darshanTimings.ifBlank { "${target.city} Live Timings" },
+                                priceOrBadge = if (target.specialDarshanInr <= 0) "Free" else "₹${target.specialDarshanInr}",
+                                imageUrl = target.imageUrl,
+                                templeId = target.id,
+                                serviceType = ServiceType.DARSHAN
+                            )
+                        )
+                    }
+                }
+
+                // 4. Trains
+                catalog.trains.filter { tr ->
+                    tr.name.contains(trimmed, ignoreCase = true) ||
+                        tr.trainNo.contains(trimmed, ignoreCase = true) ||
+                        tr.fromCity.contains(trimmed, ignoreCase = true) ||
+                        tr.toCity.contains(trimmed, ignoreCase = true) ||
+                        tr.fromCode.contains(trimmed, ignoreCase = true) ||
+                        tr.toCode.contains(trimmed, ignoreCase = true) ||
+                        trimmed.contains("train", ignoreCase = true) ||
+                        trimmed.contains("rail", ignoreCase = true)
+                }.take(3).forEach { train ->
+                    add(
+                        SearchDropdownResult(
+                            id = "train_${train.id}",
+                            kind = SearchResultKind.TRAIN,
+                            title = "${train.trainNo} ${train.name}",
+                            subtitle = "${train.fromCity} (${train.fromCode}) → ${train.toCity} (${train.toCode})",
+                            priceOrBadge = "₹${train.fares.values.minOrNull() ?: 480}+",
+                            templeId = "",
+                            serviceType = ServiceType.TRAIN
+                        )
+                    )
+                }
+
+                // 5. Flights
+                catalog.flights.filter { fl ->
+                    fl.airline.contains(trimmed, ignoreCase = true) ||
+                        fl.flightNo.contains(trimmed, ignoreCase = true) ||
+                        fl.fromCity.contains(trimmed, ignoreCase = true) ||
+                        fl.toCity.contains(trimmed, ignoreCase = true) ||
+                        fl.fromIata.contains(trimmed, ignoreCase = true) ||
+                        fl.toIata.contains(trimmed, ignoreCase = true) ||
+                        trimmed.contains("flight", ignoreCase = true) ||
+                        trimmed.contains("air", ignoreCase = true)
+                }.take(2).forEach { flight ->
+                    add(
+                        SearchDropdownResult(
+                            id = "flight_${flight.id}",
+                            kind = SearchResultKind.FLIGHT,
+                            title = "${flight.airline} ${flight.flightNo}",
+                            subtitle = "${flight.fromCity} (${flight.fromIata}) → ${flight.toCity} (${flight.toIata})",
+                            priceOrBadge = "₹${flight.fare}",
+                            templeId = "",
+                            serviceType = ServiceType.FLIGHT
+                        )
+                    )
+                }
+
+                // 6. Buses
+                catalog.buses.filter { bus ->
+                    bus.operator.contains(trimmed, ignoreCase = true) ||
+                        bus.fromCity.contains(trimmed, ignoreCase = true) ||
+                        bus.toCity.contains(trimmed, ignoreCase = true) ||
+                        bus.busType.contains(trimmed, ignoreCase = true) ||
+                        trimmed.contains("bus", ignoreCase = true)
+                }.take(2).forEach { bus ->
+                    add(
+                        SearchDropdownResult(
+                            id = "bus_${bus.id}",
+                            kind = SearchResultKind.BUS,
+                            title = bus.operator,
+                            subtitle = "${bus.fromCity} → ${bus.toCity} · ${bus.busType}",
+                            priceOrBadge = "₹${bus.fare}",
+                            templeId = "",
+                            serviceType = ServiceType.BUS
+                        )
+                    )
+                }
+
+                // 7. Guides
+                catalog.guides.filter { g ->
+                    g.name.contains(trimmed, ignoreCase = true) ||
+                        g.city.contains(trimmed, ignoreCase = true) ||
+                        g.specialty.contains(trimmed, ignoreCase = true) ||
+                        trimmed.contains("guide", ignoreCase = true)
+                }.take(2).forEach { guide ->
+                    add(
+                        SearchDropdownResult(
+                            id = "guide_${guide.id}",
+                            kind = SearchResultKind.GUIDE,
+                            title = guide.name,
+                            subtitle = "${guide.city} · ${guide.languages.joinToString(", ")}",
+                            priceOrBadge = "₹${guide.feeInr}",
+                            imageUrl = templeById[guide.templeId]?.imageUrl,
+                            templeId = guide.templeId,
+                            serviceType = null
+                        )
+                    )
+                }
+
+                // 8. Cabs / Rides (always available for matched query/city or cab keywords)
+                if (trimmed.length >= 2) {
+                    add(
+                        SearchDropdownResult(
+                            id = "cab_${trimmed.lowercase()}",
+                            kind = SearchResultKind.CAB,
+                            title = "Cabs, Auto & Bike Rides · $trimmed",
+                            subtitle = "Instant pickup & live OTP ride pass",
+                            priceOrBadge = "From ₹7/km",
+                            templeId = "",
+                            serviceType = ServiceType.CAB
+                        )
+                    )
+                }
+            }
         }
 
         val alerts = orderedPopular.mapNotNull { temple ->
@@ -171,6 +390,7 @@ class ExploreViewModel(
             temples = orderedPopular,
             filteredTemples = filtered,
             popularTemples = if (trimmed.isEmpty()) orderedPopular else filtered,
+            searchResults = searchResults,
             liveCrowdMap = catalog.crowdMap,
             allStays = catalog.stays,
             guides = catalog.guides,
@@ -252,11 +472,21 @@ class ExploreViewModel(
         }
     }
 
+    private data class TransportBundle(
+        val guides: List<PilgrimGuide>,
+        val trains: List<Train>,
+        val buses: List<Bus>,
+        val flights: List<Flight>
+    )
+
     private data class CatalogHomeBundle(
         val temples: List<Temple>,
         val crowdMap: Map<String, LiveCrowd>,
         val stays: List<Stay>,
-        val guides: List<PilgrimGuide>
+        val guides: List<PilgrimGuide>,
+        val trains: List<Train>,
+        val buses: List<Bus>,
+        val flights: List<Flight>
     )
 
     class Factory(

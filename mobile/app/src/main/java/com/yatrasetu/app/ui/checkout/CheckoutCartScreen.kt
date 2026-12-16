@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -97,6 +99,7 @@ fun CheckoutCartScreen(
     onBack: () -> Unit,
     onNavigateStep: (CheckoutStep) -> Unit,
     onRemoveCartItem: (String) -> Unit,
+    onEditCartItem: (BookingCartItem) -> Unit = {},
     onClearCart: () -> Unit,
     onProceedToDetails: () -> Unit,
     onUpdatePhone: (String) -> Unit,
@@ -127,6 +130,75 @@ fun CheckoutCartScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            if (uiState.activeCheckoutItems.isNotEmpty() &&
+                (uiState.step == CheckoutStep.CART_REVIEW || uiState.step == CheckoutStep.DETAILS)
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 8.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Total Payable",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (uiState.grandTotalInr <= 0) "Free Pass" else "₹${uiState.grandTotalInr}",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
+                        Button(
+                            onClick = if (uiState.step == CheckoutStep.CART_REVIEW) {
+                                onProceedToDetails
+                            } else {
+                                onStartPaymentTimer
+                            },
+                            enabled = !uiState.isProcessing,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = PureWhite
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            if (uiState.isProcessing) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    color = PureWhite,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = when {
+                                        uiState.step == CheckoutStep.CART_REVIEW -> "Next: Travellers →"
+                                        uiState.grandTotalInr <= 0 -> "Confirm Free Pass"
+                                        else -> "Pay ₹${uiState.grandTotalInr} →"
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
         topBar = {
             Column(
                 modifier = Modifier
@@ -173,8 +245,8 @@ fun CheckoutCartScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = when (uiState.step) {
-                                    CheckoutStep.CART_REVIEW -> "Booking Cart"
-                                    CheckoutStep.DETAILS -> "Travellers & Details"
+                                    CheckoutStep.CART_REVIEW -> "Your Basket (${uiState.activeCheckoutItems.size})"
+                                    CheckoutStep.DETAILS -> "Travellers & Contact"
                                     CheckoutStep.PAYMENT_TIMER -> "UPI Checkout"
                                     CheckoutStep.CONFIRMATION -> "Booking Confirmed"
                                 },
@@ -185,7 +257,12 @@ fun CheckoutCartScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${uiState.activeCheckoutItems.size} item(s) · Pay to 9381254685",
+                                text = when (uiState.step) {
+                                    CheckoutStep.CART_REVIEW -> "Review your bookings, edit details, or continue"
+                                    CheckoutStep.DETAILS -> "Enter names for e-tickets & boarding passes"
+                                    CheckoutStep.PAYMENT_TIMER -> "Pay securely to +91 9381254685"
+                                    CheckoutStep.CONFIRMATION -> "All tickets unlocked and synced"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -236,15 +313,15 @@ fun CheckoutCartScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .navigationBarsPadding()
+                .imePadding()
         ) {
             when (uiState.step) {
                 CheckoutStep.CART_REVIEW -> CartReviewBody(
                     uiState = uiState,
                     onRemoveItem = onRemoveCartItem,
+                    onEditItem = onEditCartItem,
                     onClearCart = onClearCart,
-                    onBrowseServices = onBrowseServices,
-                    onProceed = onProceedToDetails
+                    onBrowseServices = onBrowseServices
                 )
 
                 CheckoutStep.DETAILS -> DetailsStepBody(
@@ -254,8 +331,7 @@ fun CheckoutCartScreen(
                     onUpdateTraveler = onUpdateTraveler,
                     onAddTraveler = onAddTraveler,
                     onRemoveTraveler = onRemoveTraveler,
-                    onUpdateServiceMeta = onUpdateServiceMeta,
-                    onContinueToPay = onStartPaymentTimer
+                    onUpdateServiceMeta = onUpdateServiceMeta
                 )
 
                 CheckoutStep.PAYMENT_TIMER -> PaymentTimerStepBody(
@@ -333,9 +409,9 @@ private fun StepIndicatorBar(currentStep: CheckoutStep) {
 private fun CartReviewBody(
     uiState: CheckoutUiState,
     onRemoveItem: (String) -> Unit,
+    onEditItem: (BookingCartItem) -> Unit,
     onClearCart: () -> Unit,
-    onBrowseServices: () -> Unit,
-    onProceed: () -> Unit
+    onBrowseServices: () -> Unit
 ) {
     val items = uiState.activeCheckoutItems
     LazyColumn(
@@ -363,12 +439,12 @@ private fun CartReviewBody(
                             modifier = Modifier.size(46.dp)
                         )
                         Text(
-                            text = "Your Booking Cart is Empty",
+                            text = "Your Basket is Empty",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Add trains, flights, buses, hotels, cabs or generate a full multi-day trip from Trip Planner to check out together.",
+                            text = "Add any temple darshan, hotel, train, flight, cab, or full itinerary here to pay together in one quick checkout.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -377,25 +453,42 @@ private fun CartReviewBody(
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
-                            Text("Explore Services & Trip Planner", fontWeight = FontWeight.Bold)
+                            Text("Explore Services & Temples", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         } else {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "${items.size} Planned & Selected Services",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(onClick = onClearCart) {
-                        Text("Clear All", color = VermilionCrimson, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${items.size} item(s) ready in basket",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Tap Edit on any booking to change dates, slots, or preferences.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = onClearCart) {
+                            Text("Clear", color = VermilionCrimson, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -403,6 +496,8 @@ private fun CartReviewBody(
             items(items, key = { it.itemId }) { item ->
                 CartServiceCard(
                     item = item,
+                    canEdit = uiState.usingCartMode,
+                    onEdit = { onEditItem(item) },
                     onRemove = { onRemoveItem(item.itemId) }
                 )
             }
@@ -414,26 +509,6 @@ private fun CartReviewBody(
                     total = uiState.grandTotalInr
                 )
             }
-
-            item {
-                Button(
-                    onClick = onProceed,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = PureWhite
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                ) {
-                    Text(
-                        text = "Enter Travellers & Service Details (₹${uiState.grandTotalInr})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
         }
     }
 }
@@ -441,6 +516,8 @@ private fun CartReviewBody(
 @Composable
 private fun CartServiceCard(
     item: BookingCartItem,
+    canEdit: Boolean,
+    onEdit: () -> Unit,
     onRemove: () -> Unit
 ) {
     val svc = ServiceType.fromCode(item.serviceType)
@@ -454,7 +531,7 @@ private fun CartServiceCard(
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -486,7 +563,9 @@ private fun CartServiceCard(
                         text = item.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = item.subtitle,
@@ -514,16 +593,55 @@ private fun CartServiceCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${item.travelDate} · ${item.slotTime} · Qty ${item.quantity}",
+                    text = "${item.travelDate} · ${item.slotTime} · ${item.quantity} pax",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 )
-                Text(
-                    text = if (item.totalPriceInr <= 0) "Free" else "₹${item.totalPriceInr}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (canEdit) {
+                        OutlinedButton(
+                            onClick = onEdit,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                            modifier = Modifier.heightIn(min = 34.dp)
+                        ) {
+                            PilgrimIcon(
+                                imageVector = PilgrimIcons.EditQuill,
+                                contentDescription = "Edit booking",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Edit",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = if (item.totalPriceInr <= 0) "Free" else "₹${item.totalPriceInr}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }
@@ -538,9 +656,9 @@ private fun DetailsStepBody(
     onUpdateTraveler: (Int, TravelerInfo) -> Unit,
     onAddTraveler: () -> Unit,
     onRemoveTraveler: (Int) -> Unit,
-    onUpdateServiceMeta: (String, String, String) -> Unit,
-    onContinueToPay: () -> Unit
+    onUpdateServiceMeta: (String, String, String) -> Unit
 ) {
+    var showOptionalPrefs by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -635,60 +753,42 @@ private fun DetailsStepBody(
             )
         }
 
-        // 3. Service-Specific Details per item (Train Quota/Berth, Flight Meal/Baggage, Bus Deck, Hotel Room)
+        // 3. Optional Service-Specific Preferences (collapsible so Step 2 feels simple and fast)
         item {
-            Text(
-                text = "Service-Specific Preferences",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Optional Seat / Room Requests",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = { showOptionalPrefs = !showOptionalPrefs }) {
+                    Text(if (showOptionalPrefs) "Hide" else "Customize")
+                }
+            }
         }
 
-        items(uiState.activeCheckoutItems, key = { "meta_${it.itemId}" }) { item ->
-            val meta = uiState.serviceMetadataByItemId[item.itemId] ?: item.serviceDetails
-            ServiceSpecificEditorCard(
-                item = item,
-                metadata = meta,
-                onUpdateMeta = { key, value -> onUpdateServiceMeta(item.itemId, key, value) }
-            )
+        if (showOptionalPrefs) {
+            items(uiState.activeCheckoutItems, key = { "meta_${it.itemId}" }) { item ->
+                val meta = uiState.serviceMetadataByItemId[item.itemId] ?: item.serviceDetails
+                ServiceSpecificEditorCard(
+                    item = item,
+                    metadata = meta,
+                    onUpdateMeta = { key, value -> onUpdateServiceMeta(item.itemId, key, value) }
+                )
+            }
         }
 
-        // 4. Fare Summary + Lock 5-Min Payment Timer CTA
+        // 4. Clean Fare Breakdown
         item {
             FareBreakdownCard(
                 baseFare = uiState.baseFareInr,
                 taxesAndFees = uiState.taxesAndFeesInr,
                 total = uiState.grandTotalInr
             )
-        }
-
-        item {
-            Button(
-                onClick = onContinueToPay,
-                enabled = !uiState.isProcessing,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = PureWhite
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 54.dp)
-            ) {
-                if (uiState.isProcessing) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, color = PureWhite, modifier = Modifier.size(20.dp))
-                } else {
-                    Text(
-                        text = if (uiState.grandTotalInr <= 0) {
-                            "Confirm Free Pass"
-                        } else {
-                            "Proceed to 5:00 UPI Payment (₹${uiState.grandTotalInr})"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
         }
     }
 }

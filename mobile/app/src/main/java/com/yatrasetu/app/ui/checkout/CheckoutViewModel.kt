@@ -107,6 +107,7 @@ class CheckoutViewModel(
     private val utrReferenceInput = MutableStateFlow("")
     private val isProcessing = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val pendingEditCartItemId = MutableStateFlow<String?>(null)
 
     private var timerJob: Job? = null
 
@@ -172,9 +173,28 @@ class CheckoutViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckoutUiState())
 
+    fun beginEditCartItem(itemId: String) {
+        pendingEditCartItemId.value = itemId.takeIf { it.isNotBlank() }
+    }
+
+    fun clearPendingEditCartItem() {
+        pendingEditCartItemId.value = null
+    }
+
+    fun hasPendingEditCartItem(): Boolean = !pendingEditCartItemId.value.isNullOrBlank()
+
     fun addItemToCart(item: BookingCartItem, onAdded: (() -> Unit)? = null) {
+        val editTargetId = pendingEditCartItemId.value?.takeIf { it.isNotBlank() }
+        val targetItem = if (editTargetId != null) {
+            item.copy(itemId = editTargetId, uid = uid)
+        } else {
+            item.copy(uid = uid)
+        }
         viewModelScope.launch {
-            cartRepository.addCartItem(item.copy(uid = uid)).onSuccess {
+            cartRepository.addCartItem(targetItem).onSuccess {
+                if (editTargetId != null) {
+                    pendingEditCartItemId.value = null
+                }
                 onAdded?.invoke()
             }.onFailure { err ->
                 errorMessage.value = err.localizedMessage ?: "Failed to add item to cart."
@@ -199,6 +219,7 @@ class CheckoutViewModel(
 
     fun openCartCheckout(overrideItems: List<BookingCartItem>? = null) {
         val items = overrideItems ?: uiState.value.cartItems
+        pendingEditCartItemId.value = null
         usingCartMode.value = true
         directItems.value = emptyList()
         prepareDefaultsForItems(items)
@@ -214,6 +235,7 @@ class CheckoutViewModel(
             itemId = item.itemId.ifBlank { "DIR-${System.currentTimeMillis()}" },
             uid = uid
         )
+        pendingEditCartItemId.value = null
         usingCartMode.value = false
         directItems.value = listOf(finalized)
         prepareDefaultsForItems(listOf(finalized))
@@ -268,6 +290,7 @@ class CheckoutViewModel(
     }
 
     fun clearCart() {
+        pendingEditCartItemId.value = null
         viewModelScope.launch {
             cartRepository.clearCart(uid)
         }

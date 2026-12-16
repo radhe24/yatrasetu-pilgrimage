@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -91,6 +92,7 @@ fun ExploreScreen(
     onInitializeCatalog: () -> Unit,
     onOpenAiPlanner: (List<String>) -> Unit,
     onOpenService: (ServiceType) -> Unit,
+    onOpenServiceWithTemple: (ServiceType, String) -> Unit = { svc, _ -> onOpenService(svc) },
     onOpenAllServicesHub: () -> Unit,
     onOpenMyBookings: () -> Unit,
     onOpenTempleDetail: (String) -> Unit,
@@ -192,7 +194,8 @@ fun ExploreScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .imePadding(),
         contentPadding = PaddingValues(
             start = 18.dp,
             end = 18.dp,
@@ -372,32 +375,104 @@ fun ExploreScreen(
             )
         }
 
-        // Search Quick-Book Travel Shortcut when user types any city or destination
+        // 2b. Instant Visual Search Dropdown across ALL services (Temples, Hotels, Trains, Flights, Buses, Guides, Cabs)
         if (uiState.searchQuery.isNotBlank()) {
             item {
                 val query = uiState.searchQuery.trim()
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Quick Book Travel for \"$query\"",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val quickTravel = listOf(
-                            "Book Cab" to ServiceType.CAB,
-                            "Find Hotel" to ServiceType.STAY,
-                            "Trains" to ServiceType.TRAIN,
-                            "Buses" to ServiceType.BUS,
-                            "Flights" to ServiceType.FLIGHT,
-                            "Darshan" to ServiceType.DARSHAN
-                        )
-                        items(quickTravel) { (label, svc) ->
-                            FilterChip(
-                                selected = false,
-                                onClick = { onOpenService(svc) },
-                                label = { Text(label) }
+                val results = uiState.searchResults
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Results for \"$query\" (${results.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
+                            Text(
+                                text = "Clear",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onSearchQueryChange("") }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+
+                        if (results.isEmpty()) {
+                            Text(
+                                text = "No exact catalog match. Tap a quick category below to book for \"$query\".",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        } else {
+                            results.forEachIndexed { idx, res ->
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                        modifier = Modifier.padding(horizontal = 12.dp)
+                                    )
+                                }
+                                SearchDropdownRow(
+                                    result = res,
+                                    onClick = {
+                                        onSearchQueryChange("")
+                                        when (res.kind) {
+                                            SearchResultKind.TEMPLE -> onOpenTempleDetail(res.templeId)
+                                            SearchResultKind.GUIDE -> showGuidesDialog = true
+                                            else -> {
+                                                val svc = res.serviceType ?: ServiceType.DARSHAN
+                                                onOpenServiceWithTemple(svc, res.templeId)
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val quickTravel = listOf(
+                                "Temples" to ServiceType.DARSHAN,
+                                "Hotels" to ServiceType.STAY,
+                                "Cabs" to ServiceType.CAB,
+                                "Trains" to ServiceType.TRAIN,
+                                "Buses" to ServiceType.BUS,
+                                "Flights" to ServiceType.FLIGHT
+                            )
+                            items(quickTravel) { (label, svc) ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = {
+                                        onSearchQueryChange("")
+                                        onOpenService(svc)
+                                    },
+                                    label = { Text(label, maxLines = 1, softWrap = false) }
+                                )
+                            }
                         }
                     }
                 }
@@ -613,6 +688,109 @@ fun ExploreScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchDropdownRow(
+    result: SearchDropdownResult,
+    onClick: () -> Unit
+) {
+    val (fallbackIcon, badgeColor) = when (result.kind) {
+        SearchResultKind.TEMPLE -> PilgrimIcons.MandirGopuram to SacredSaffron
+        SearchResultKind.STAY -> PilgrimIcons.DharamshalaStay to SacredForestJade
+        SearchResultKind.DARSHAN -> PilgrimIcons.DarshanPassTicket to SacredSaffron
+        SearchResultKind.TRAIN -> PilgrimIcons.PilgrimTrain to Color(0xFF0077B6)
+        SearchResultKind.FLIGHT -> PilgrimIcons.GarudaFlight to Color(0xFFB45309)
+        SearchResultKind.BUS -> PilgrimIcons.PilgrimBus to Color(0xFF6D28D9)
+        SearchResultKind.CAB -> PilgrimIcons.YatraRathTaxi to Color(0xFFEA580C)
+        SearchResultKind.GUIDE -> PilgrimIcons.ShrineGuide to SacredForestJade
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (!result.imageUrl.isNullOrBlank()) {
+            TemplePhotoBanner(
+                imageUrl = result.imageUrl,
+                contentDescription = result.title,
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(RoundedCornerShape(12.dp))
+            )
+        } else {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = badgeColor.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.25f)),
+                modifier = Modifier.size(50.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    PilgrimIcon(
+                        imageVector = fallbackIcon,
+                        contentDescription = result.kind.label,
+                        tint = badgeColor,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = result.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = result.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = badgeColor.copy(alpha = 0.12f)
+            ) {
+                Text(
+                    text = result.kind.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = badgeColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
+            if (result.priceOrBadge.isNotBlank()) {
+                Text(
+                    text = result.priceOrBadge,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
