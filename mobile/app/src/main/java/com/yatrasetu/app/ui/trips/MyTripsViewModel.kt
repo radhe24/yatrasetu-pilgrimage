@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.yatrasetu.app.data.repository.BookingRepository
 import com.yatrasetu.app.data.repository.CatalogRepository
 import com.yatrasetu.app.domain.model.BookingRecord
+import com.yatrasetu.app.domain.model.CancellationRefundQuote
 import com.yatrasetu.app.domain.model.TripRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,6 +110,13 @@ class MyTripsViewModel(
             bookingRepository.advanceBookingStage(booking)
         }
     }
+
+    suspend fun confirmCancelWithRefund(
+        booking: BookingRecord,
+        quote: CancellationRefundQuote,
+        reason: String
+    ): Result<BookingRecord> =
+        bookingRepository.cancelBookingWithRefund(booking.bookingId, quote, reason)
 
     fun cancelBooking(bookingId: String) {
         viewModelScope.launch {

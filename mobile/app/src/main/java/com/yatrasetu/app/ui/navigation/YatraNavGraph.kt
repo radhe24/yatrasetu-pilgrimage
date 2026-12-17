@@ -45,6 +45,8 @@ import com.yatrasetu.app.ui.services.ServicesHubScreen
 import com.yatrasetu.app.ui.services.ServicesViewModel
 import com.yatrasetu.app.ui.services.StayBookingScreen
 import com.yatrasetu.app.ui.services.TrainBookingScreen
+import com.yatrasetu.app.ui.trips.BookingStatusFilter
+import com.yatrasetu.app.ui.trips.CancelBookingScreen
 import com.yatrasetu.app.ui.trips.MyTripsScreen
 import com.yatrasetu.app.ui.trips.MyTripsViewModel
 
@@ -57,11 +59,13 @@ object YatraRoutes {
     const val TEMPLE_DETAIL = "temple_detail/{templeId}"
     const val SERVICE_BOOKING = "service_booking/{serviceCode}?templeId={templeId}"
     const val CHECKOUT_CART = "checkout_cart"
+    const val CANCEL_BOOKING = "cancel_booking/{bookingId}"
     const val PROFILE = "profile"
 
     fun templeDetail(templeId: String) = "temple_detail/$templeId"
     fun serviceBooking(serviceType: ServiceType, templeId: String = "") =
         "service_booking/${serviceType.code}?templeId=$templeId"
+    fun cancelBooking(bookingId: String) = "cancel_booking/$bookingId"
 }
 
 @Composable
@@ -290,7 +294,10 @@ fun YatraMainShell(
                         }
                     },
                     onAdvanceTicketStage = exploreViewModel::advanceTicketStage,
-                    onCancelTicket = exploreViewModel::cancelTicket,
+                    onCancelTicket = { bookingId ->
+                        exploreViewModel.dismissTicketDialog()
+                        navController.navigate(YatraRoutes.cancelBooking(bookingId))
+                    },
                     onOpenTicketDialog = exploreViewModel::openTicketDialog,
                     onDismissTicketDialog = exploreViewModel::dismissTicketDialog,
                     cartCount = checkoutState.cartCount,
@@ -587,7 +594,10 @@ fun YatraMainShell(
                     onOpenPassDialog = myTripsViewModel::openPassDialog,
                     onDismissPassDialog = myTripsViewModel::dismissPassDialog,
                     onAdvanceBookingStage = myTripsViewModel::advanceBookingStage,
-                    onCancelBooking = myTripsViewModel::cancelBooking,
+                    onCancelBooking = { bookingId ->
+                        myTripsViewModel.dismissPassDialog()
+                        navController.navigate(YatraRoutes.cancelBooking(bookingId))
+                    },
                     onPayPendingBooking = { pendingBooking ->
                         checkoutViewModel.resumePendingPayment(pendingBooking) {
                             navController.navigate(YatraRoutes.CHECKOUT_CART)
@@ -602,6 +612,26 @@ fun YatraMainShell(
                     },
                     onOpenTripPlanner = {
                         navigateToTopLevel(YatraRoutes.AI_YATRA)
+                    }
+                )
+            }
+
+            composable(
+                route = YatraRoutes.CANCEL_BOOKING,
+                arguments = listOf(navArgument("bookingId") { type = NavType.StringType })
+            ) { entry ->
+                val bookingId = entry.arguments?.getString("bookingId").orEmpty()
+                val targetBooking = myTripsState.bookings.firstOrNull { it.bookingId == bookingId }
+                    ?: exploreState.activeTickets.firstOrNull { it.bookingId == bookingId }
+                val imgUrl = targetBooking?.templeId?.let { tid -> myTripsState.templeImageById[tid] }
+                CancelBookingScreen(
+                    booking = targetBooking,
+                    templeImageUrl = imgUrl,
+                    onBack = { navController.popBackStack() },
+                    onConfirmCancel = myTripsViewModel::confirmCancelWithRefund,
+                    onDoneAfterCancel = {
+                        myTripsViewModel.selectStatusFilter(BookingStatusFilter.CANCELED)
+                        navController.popBackStack()
                     }
                 )
             }

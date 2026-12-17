@@ -4,6 +4,7 @@ import android.app.Activity
 import com.yatrasetu.app.data.repository.BookingRepository
 import com.yatrasetu.app.domain.model.BookingCartItem
 import com.yatrasetu.app.domain.model.BookingRecord
+import com.yatrasetu.app.domain.model.CancellationRefundCalculator
 import com.yatrasetu.app.domain.model.PaymentTransaction
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.TempleTimeSlot
@@ -140,5 +141,58 @@ class CheckoutAndPaymentLogicTest {
         )
         assertFalse(emptyOk.isSuccess)
         assertEquals("UNVERIFIED", emptyOk.status)
+    }
+
+    @Test
+    fun cancellationRefundCalculatorComputesTimeSlabsAccurately() {
+        val nowCal = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.DECEMBER, 17, 10, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val now = nowCal.timeInMillis
+
+        // 1. Grace window (booked 10 mins ago, travel in 3 days) -> 100% refund
+        val graceBooking = BookingRecord(
+            bookingId = "YS-TRN-1",
+            serviceType = "TRAIN",
+            travelDate = "2026-12-20",
+            slotTime = "10:00",
+            amountInr = 2000,
+            createdAt = now - 10 * 60_000L
+        )
+        val graceQuote = CancellationRefundCalculator.computeQuote(graceBooking, now)
+        assertEquals(100, graceQuote.refundPercent)
+        assertEquals(0, graceQuote.cancellationFeeInr)
+        assertEquals(2000, graceQuote.refundAmountInr)
+
+        // 2. 48+ hours remaining -> 90% refund (10% deduction)
+        val earlyBooking = graceBooking.copy(createdAt = now - 5 * 3_600_000L)
+        val earlyQuote = CancellationRefundCalculator.computeQuote(earlyBooking, now)
+        assertEquals(90, earlyQuote.refundPercent)
+        assertEquals(200, earlyQuote.cancellationFeeInr)
+        assertEquals(1800, earlyQuote.refundAmountInr)
+        assertEquals("REFUND_INITIATED", earlyQuote.refundStatusCode)
+
+        // 3. 24-48 hours remaining (travel 2026-12-18 20:00 = +34h) -> 75% refund
+        val stdBooking = earlyBooking.copy(travelDate = "2026-12-18", slotTime = "20:00")
+        val stdQuote = CancellationRefundCalculator.computeQuote(stdBooking, now)
+        assertEquals(75, stdQuote.refundPercent)
+        assertEquals(500, stdQuote.cancellationFeeInr)
+        assertEquals(1500, stdQuote.refundAmountInr)
+
+        // 4. 4-24 hours remaining (travel Today 20:00 = +10h) -> 50% refund
+        val sameDayBooking = earlyBooking.copy(travelDate = "2026-12-17", slotTime = "20:00")
+        val sameDayQuote = CancellationRefundCalculator.computeQuote(sameDayBooking, now)
+        assertEquals(50, sameDayQuote.refundPercent)
+        assertEquals(1000, sameDayQuote.cancellationFeeInr)
+        assertEquals(1000, sameDayQuote.refundAmountInr)
+
+        // 5. Under 4 hours remaining (travel Today 12:00 = +2h) -> 0% refund
+        val lateBooking = earlyBooking.copy(travelDate = "2026-12-17", slotTime = "12:00")
+        val lateQuote = CancellationRefundCalculator.computeQuote(lateBooking, now)
+        assertEquals(0, lateQuote.refundPercent)
+        assertEquals(2000, lateQuote.cancellationFeeInr)
+        assertEquals(0, lateQuote.refundAmountInr)
+        assertEquals("NO_REFUND", lateQuote.refundStatusCode)
     }
 }

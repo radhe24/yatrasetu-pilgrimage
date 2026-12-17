@@ -31,6 +31,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -46,6 +50,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -88,19 +98,52 @@ private val OriginCities = listOf(
     "Mumbai"
 )
 
-private val QuickStartDates = listOf(
-    "2026-12-20",
-    "2026-12-25",
-    "2027-01-02",
-    "2027-01-14"
-)
+private fun buildUpcomingQuickDates(): List<Pair<String, String>> {
+    val isoFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val labelFmt = SimpleDateFormat("dd MMM", Locale.US)
+    val offsets = listOf(1 to "Tomorrow", 3 to "+3 Days", 7 to "Next Week", 14 to "+2 Weeks")
+    return offsets.map { (daysAhead, tag) ->
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, daysAhead)
+        val dt = cal.time
+        isoFmt.format(dt) to "$tag (${labelFmt.format(dt)})"
+    }
+}
+
+private fun formatReadableStartDate(isoDate: String): String {
+    val cleaned = isoDate.trim()
+    if (cleaned.isBlank()) return "Select Date from Calendar"
+    return runCatching {
+        val inFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val outFmt = SimpleDateFormat("EEE, dd MMM yyyy", Locale.US)
+        val parsed = inFmt.parse(cleaned)
+        if (parsed != null) outFmt.format(parsed) else cleaned
+    }.getOrDefault(cleaned)
+}
+
+private fun parseIsoToUtcMillis(isoDate: String): Long? {
+    if (isoDate.isBlank()) return null
+    return runCatching {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        fmt.parse(isoDate.trim())?.time
+    }.getOrNull()
+}
+
+private fun formatUtcMillisToIso(millis: Long): String {
+    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    return fmt.format(Date(millis))
+}
 
 private val PreferredModes = listOf("Smart Mix", "Train First", "Flight + Cab", "Bus", "Private Cab")
 private val TravelPaces = listOf("Relaxed", "Balanced", "Express")
 private val AccommodationTiers = listOf("Dharamshala / Budget", "Standard Family", "Comfort Hotel")
 private val BudgetPresets = listOf(8000, 15000, 25000, 45000)
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun AiYatraWizardScreen(
     uiState: AiPlannerUiState,
@@ -134,6 +177,52 @@ fun AiYatraWizardScreen(
     var templeSearch by remember { mutableStateOf("") }
     var customPlaceDraft by remember { mutableStateOf("") }
     var showPayloadPreview by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val quickDates = remember { buildUpcomingQuickDates() }
+
+    if (showDatePicker) {
+        val todayStartUtc = remember {
+            val localCal = Calendar.getInstance()
+            Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear()
+                set(
+                    localCal.get(Calendar.YEAR),
+                    localCal.get(Calendar.MONTH),
+                    localCal.get(Calendar.DAY_OF_MONTH)
+                )
+            }.timeInMillis
+        }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = parseIsoToUtcMillis(input.startDate) ?: todayStartUtc,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return utcTimeMillis >= todayStartUtc
+                }
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            onStartDateChange(formatUtcMillisToIso(millis))
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Confirm Date", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 
     val filteredTemples = remember(uiState.temples, templeSearch) {
         val q = templeSearch.trim().lowercase()
@@ -253,25 +342,70 @@ fun AiYatraWizardScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-                    OutlinedTextField(
-                        value = input.startDate,
-                        onValueChange = onStartDateChange,
-                        label = { Text("Start Date (YYYY-MM-DD)") },
-                        placeholder = { Text("2026-12-20") },
-                        singleLine = true,
+                    Surface(
+                        onClick = { showDatePicker = true },
                         shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
-                    )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                PilgrimIcon(
+                                    imageVector = PilgrimIcons.ClockSandglass,
+                                    contentDescription = "Select date from calendar",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "Start Date (Calendar)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = formatReadableStartDate(input.startDate),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = "Calendar",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        QuickStartDates.forEach { dateStr ->
-                            val selected = input.startDate == dateStr
+                        quickDates.forEach { (dateIso, label) ->
+                            val selected = input.startDate == dateIso
                             FilterChip(
                                 selected = selected,
-                                onClick = { onStartDateChange(dateStr) },
-                                label = { Text(dateStr) },
+                                onClick = { onStartDateChange(dateIso) },
+                                label = { Text(label) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                     selectedContainerColor = JadeTint,

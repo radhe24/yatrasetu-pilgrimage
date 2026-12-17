@@ -11,6 +11,8 @@ import com.google.gson.reflect.TypeToken
 import com.yatrasetu.app.config.AppConfig
 import com.yatrasetu.app.domain.model.BookingCartItem
 import com.yatrasetu.app.domain.model.BookingRecord
+import com.yatrasetu.app.domain.model.CancellationRefundCalculator
+import com.yatrasetu.app.domain.model.CancellationRefundQuote
 import com.yatrasetu.app.domain.model.PaymentTransaction
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.TravelerInfo
@@ -463,7 +465,14 @@ class BookingRepository {
                     "contactPhone" to record.contactPhone,
                     "contactEmail" to record.contactEmail,
                     "baseFareInr" to record.baseFareInr,
-                    "taxesAndFeesInr" to record.taxesAndFeesInr
+                    "taxesAndFeesInr" to record.taxesAndFeesInr,
+                    "refundAmountInr" to record.refundAmountInr,
+                    "cancellationFeeInr" to record.cancellationFeeInr,
+                    "refundPercent" to record.refundPercent,
+                    "cancellationReason" to record.cancellationReason,
+                    "cancellationPolicyTier" to record.cancellationPolicyTier,
+                    "canceledAt" to record.canceledAt,
+                    "refundStatus" to record.refundStatus
                 ),
                 SetOptions.merge()
             )
@@ -541,38 +550,109 @@ class BookingRepository {
         updated
     }
 
-    suspend fun cancelBooking(bookingId: String): Result<Unit> = runCatching {
-        val existingRecord = localBookingsById.value[bookingId]
-            ?: withTimeoutOrNull(2_000L) {
-                db.collection("bookings").document(bookingId).get().await().toBookingRecord()
-            }
-
-        localBookingsById.update { map ->
-            val existing = map[bookingId]
-            if (existing != null) {
-                map + (bookingId to existing.copy(status = "CANCELLED", paymentStatus = "CANCELLED", liveStage = "CANCELLED", etaLabel = "Canceled"))
-            } else {
-                map
-            }
+    suspend fun findBookingById(bookingId: String): BookingRecord? {
+        if (bookingId.isBlank()) return null
+        return localBookingsById.value[bookingId] ?: withTimeoutOrNull(2_500L) {
+            db.collection("bookings").document(bookingId).get().await().toBookingRecord()
         }
+    }
+
+    suspend fun cancelBookingWithRefund(
+        bookingId: String,
+        quote: CancellationRefundQuote,
+        reason: String = "User requested cancellation"
+    ): Result<BookingRecord> = runCatching {
+        val now = System.currentTimeMillis()
+        val existingRecord = findBookingById(bookingId)
+            ?: error("Booking $bookingId not found.")
+
+        val resolvedEta = if (quote.refundAmountInr > 0) {
+            "Canceled · Refund ₹${quote.refundAmountInr} (${quote.refundPercent}%)"
+        } else if (quote.paidAmountInr > 0) {
+            "Canceled · No refund (<4h rule)"
+        } else {
+            "Canceled"
+        }
+
+        val updatedRecord = existingRecord.copy(
+            status = "CANCELLED",
+            paymentStatus = "CANCELLED",
+            liveStage = "CANCELLED",
+            etaLabel = resolvedEta,
+            refundAmountInr = quote.refundAmountInr,
+            cancellationFeeInr = quote.cancellationFeeInr,
+            refundPercent = quote.refundPercent,
+            cancellationReason = reason.trim().ifBlank { "User requested cancellation" },
+            cancellationPolicyTier = quote.policyTierLabel,
+            canceledAt = now,
+            refundStatus = quote.refundStatusCode
+        )
+
+        localBookingsById.update { it + (bookingId to updatedRecord) }
+
         val writeTask = db.collection("bookings").document(bookingId)
             .set(
                 mapOf(
-                    "status" to "CANCELLED",
-                    "paymentStatus" to "CANCELLED",
-                    "liveStage" to "CANCELLED",
-                    "etaLabel" to "Canceled"
+                    "status" to updatedRecord.status,
+                    "paymentStatus" to updatedRecord.paymentStatus,
+                    "liveStage" to updatedRecord.liveStage,
+                    "etaLabel" to updatedRecord.etaLabel,
+                    "refundAmountInr" to updatedRecord.refundAmountInr,
+                    "cancellationFeeInr" to updatedRecord.cancellationFeeInr,
+                    "refundPercent" to updatedRecord.refundPercent,
+                    "cancellationReason" to updatedRecord.cancellationReason,
+                    "cancellationPolicyTier" to updatedRecord.cancellationPolicyTier,
+                    "canceledAt" to updatedRecord.canceledAt,
+                    "refundStatus" to updatedRecord.refundStatus
                 ),
                 SetOptions.merge()
             )
         withTimeoutOrNull(2_500L) { writeTask.await() }
 
-        if (existingRecord != null &&
-            existingRecord.serviceType.equals("DARSHAN", ignoreCase = true) &&
+        if (existingRecord.paymentId.isNotBlank()) {
+            val payRefundTask = db.collection("payments").document(existingRecord.paymentId)
+                .set(
+                    mapOf(
+                        "refundStatus" to quote.refundStatusCode,
+                        "lastRefundBookingId" to bookingId,
+                        "lastRefundAmountInr" to quote.refundAmountInr,
+                        "lastCancellationFeeInr" to quote.cancellationFeeInr,
+                        "refundUpdatedAt" to now
+                    ),
+                    SetOptions.merge()
+                )
+            withTimeoutOrNull(2_500L) { payRefundTask.await() }
+        }
+
+        if (existingRecord.uid.isNotBlank()) {
+            val userRefundTask = db.collection("users").document(existingRecord.uid)
+                .set(
+                    mapOf(
+                        "lastRefundBookingId" to bookingId,
+                        "lastRefundAmountInr" to quote.refundAmountInr,
+                        "lastRefundStatus" to quote.refundStatusCode,
+                        "lastRefundAt" to now
+                    ),
+                    SetOptions.merge()
+                )
+            withTimeoutOrNull(2_500L) { userRefundTask.await() }
+        }
+
+        if (existingRecord.serviceType.equals("DARSHAN", ignoreCase = true) &&
             existingRecord.templeId.isNotBlank()
         ) {
             cancelTempleDarshanTicketInDb(existingRecord.templeId, bookingId)
         }
+
+        updatedRecord
+    }
+
+    suspend fun cancelBooking(bookingId: String): Result<Unit> = runCatching {
+        val existing = findBookingById(bookingId)
+            ?: error("Booking $bookingId not found.")
+        val quote = CancellationRefundCalculator.computeQuote(existing)
+        cancelBookingWithRefund(bookingId, quote, "User requested cancellation").getOrThrow()
+        Unit
     }
 
     /**
@@ -929,7 +1009,14 @@ class BookingRepository {
             contactPhone = getString("contactPhone") ?: "",
             contactEmail = getString("contactEmail") ?: "",
             baseFareInr = (getLong("baseFareInr") ?: 0L).toInt(),
-            taxesAndFeesInr = (getLong("taxesAndFeesInr") ?: 0L).toInt()
+            taxesAndFeesInr = (getLong("taxesAndFeesInr") ?: 0L).toInt(),
+            refundAmountInr = (getLong("refundAmountInr") ?: 0L).toInt(),
+            cancellationFeeInr = (getLong("cancellationFeeInr") ?: 0L).toInt(),
+            refundPercent = (getLong("refundPercent") ?: 0L).toInt(),
+            cancellationReason = getString("cancellationReason") ?: "",
+            cancellationPolicyTier = getString("cancellationPolicyTier") ?: "",
+            canceledAt = getLong("canceledAt") ?: 0L,
+            refundStatus = getString("refundStatus") ?: ""
         )
     }
 

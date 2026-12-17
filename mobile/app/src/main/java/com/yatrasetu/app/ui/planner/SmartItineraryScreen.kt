@@ -37,6 +37,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -44,9 +47,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -91,6 +101,7 @@ private data class DayMetaEditTarget(
     val title: String
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmartItineraryScreen(
     plan: LambdaPlanResponse,
@@ -119,6 +130,56 @@ fun SmartItineraryScreen(
     var activeMetaEdit by remember { mutableStateOf<DayMetaEditTarget?>(null) }
     var moveLegTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var showReroutePayload by remember { mutableStateOf(false) }
+    var showCalendarDialog by remember { mutableStateOf(false) }
+
+    if (showCalendarDialog) {
+        val todayStartUtc = remember {
+            val cal = Calendar.getInstance()
+            Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear()
+                set(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH))
+            }.timeInMillis
+        }
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = todayStartUtc,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= todayStartUtc
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showCalendarDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { startMillis ->
+                            val utcFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                                timeZone = TimeZone.getTimeZone("UTC")
+                            }
+                            val startStr = utcFmt.format(Date(startMillis))
+                            val dayCount = plan.days.size.coerceAtLeast(1)
+                            val label = if (dayCount > 1) {
+                                val endMillis = startMillis + ((dayCount - 1) * 86_400_000L)
+                                "$startStr - ${utcFmt.format(Date(endMillis))}"
+                            } else {
+                                startStr
+                            }
+                            onUpdateTripDates(label)
+                        }
+                        showCalendarDialog = false
+                    }
+                ) {
+                    Text("Update Dates", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCalendarDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 
     activeLegEdit?.let { target ->
         EditOrAddLegDialog(
@@ -391,9 +452,9 @@ fun SmartItineraryScreen(
                     }
 
                     LiveTripRouteMapCard(
-                        title = "Complete Trip Route & Google Maps",
+                        title = "Complete Live Trip Route",
                         waypoints = plannedWaypoints,
-                        mapHeight = 230.dp
+                        mapHeight = 250.dp
                     )
 
                     Row(
@@ -404,7 +465,7 @@ fun SmartItineraryScreen(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable { activeMetaEdit = DayMetaEditTarget(null, plan.recommendedDates) }
+                                .clickable { showCalendarDialog = true }
                         ) {
                             Text(
                                 text = "Estimated travel time · $estHrsText",
@@ -412,7 +473,7 @@ fun SmartItineraryScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "${plan.recommendedDates} (Tap to edit dates)",
+                                text = "${plan.recommendedDates} · Pick on Calendar",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.secondary
                             )

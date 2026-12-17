@@ -273,6 +273,22 @@ fun DigitalPassDialog(
                     if (booking.paymentId.isNotBlank()) {
                         PassDetailLine("Payment Ref", booking.paymentId)
                     }
+                    if (isCancelled) {
+                        PassDetailLine(
+                            "Refund Status",
+                            if (booking.refundAmountInr > 0) {
+                                "₹${booking.refundAmountInr} (${booking.refundPercent}%) · ${booking.refundStatus}"
+                            } else {
+                                "₹0 · ${booking.refundStatus.ifBlank { "CANCELLED" }}"
+                            }
+                        )
+                        if (booking.cancellationFeeInr > 0) {
+                            PassDetailLine("Cancellation Fee", "₹${booking.cancellationFeeInr}")
+                        }
+                        if (booking.cancellationPolicyTier.isNotBlank()) {
+                            PassDetailLine("Policy Applied", booking.cancellationPolicyTier)
+                        }
+                    }
                 }
 
                 // Service-Specific Preference Metadata (Quota, Berth, Baggage, Meal, Room)

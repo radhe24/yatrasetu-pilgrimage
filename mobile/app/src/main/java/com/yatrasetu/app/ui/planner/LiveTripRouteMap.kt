@@ -1,23 +1,19 @@
 package com.yatrasetu.app.ui.planner
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
-import android.net.Uri
 import android.view.MotionEvent
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
-import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +30,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,9 +68,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -293,58 +289,6 @@ fun buildPlannedItineraryWaypoints(
     return result
 }
 
-fun buildGoogleMapsMultiStopUri(waypoints: List<RouteWaypoint>): String? {
-    if (waypoints.isEmpty()) return null
-    if (waypoints.size == 1) {
-        val p = waypoints.first()
-        return "https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}"
-    }
-    val origin = waypoints.first()
-    val destination = waypoints.last()
-    val middle = if (waypoints.size > 2) {
-        waypoints.subList(1, waypoints.size - 1)
-            .take(8) // Google Maps URL supports up to 9-10 waypoints cleanly on mobile
-            .joinToString("|") { "${it.lat},${it.lng}" }
-    } else {
-        ""
-    }
-    val builder = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
-        .appendQueryParameter("api", "1")
-        .appendQueryParameter("origin", "${origin.lat},${origin.lng}")
-        .appendQueryParameter("destination", "${destination.lat},${destination.lng}")
-        .appendQueryParameter("travelmode", "driving")
-    if (middle.isNotBlank()) {
-        builder.appendQueryParameter("waypoints", middle)
-    }
-    return builder.build().toString()
-}
-
-fun buildGoogleMapsUrlStringPure(waypoints: List<RouteWaypoint>): String? {
-    if (waypoints.isEmpty()) return null
-    if (waypoints.size == 1) {
-        val p = waypoints.first()
-        return "https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}"
-    }
-    val origin = waypoints.first()
-    val destination = waypoints.last()
-    val middle = if (waypoints.size > 2) {
-        waypoints.subList(1, waypoints.size - 1)
-            .take(8)
-            .joinToString("|") { "${it.lat},${it.lng}" }
-    } else {
-        ""
-    }
-    return buildString {
-        append("https://www.google.com/maps/dir/?api=1")
-        append("&origin=${origin.lat},${origin.lng}")
-        append("&destination=${destination.lat},${destination.lng}")
-        if (middle.isNotBlank()) {
-            append("&waypoints=$middle")
-        }
-        append("&travelmode=driving")
-    }
-}
-
 fun haversineDistanceKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
     val r = 6371.0
     val dLat = Math.toRadians(lat2 - lat1)
@@ -443,17 +387,37 @@ object LiveRoadRouter {
         }
 }
 
-fun launchGoogleMapsRoute(context: Context, waypoints: List<RouteWaypoint>) {
-    val url = buildGoogleMapsMultiStopUri(waypoints) ?: return
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+private val ArcGisStreetTileSource = object : OnlineTileSourceBase(
+    "ArcGisWorldStreetV3",
+    0,
+    18,
+    256,
+    "",
+    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/"),
+    "© Esri"
+) {
+    override fun getTileURLString(pMapTileIndex: Long): String {
+        val zoom = MapTileIndex.getZoom(pMapTileIndex)
+        val x = MapTileIndex.getX(pMapTileIndex)
+        val y = MapTileIndex.getY(pMapTileIndex)
+        return "$baseUrl$zoom/$y/$x"
     }
-    // Prefer native Google Maps app if installed
-    val gmIntent = Intent(intent).setPackage("com.google.android.apps.maps")
-    runCatching {
-        context.startActivity(gmIntent)
-    }.onFailure {
-        runCatching { context.startActivity(intent) }
+}
+
+private val ArcGisTopoTileSource = object : OnlineTileSourceBase(
+    "ArcGisWorldTopoV3",
+    0,
+    18,
+    256,
+    "",
+    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/"),
+    "© Esri"
+) {
+    override fun getTileURLString(pMapTileIndex: Long): String {
+        val zoom = MapTileIndex.getZoom(pMapTileIndex)
+        val x = MapTileIndex.getX(pMapTileIndex)
+        val y = MapTileIndex.getY(pMapTileIndex)
+        return "$baseUrl$zoom/$y/$x"
     }
 }
 
@@ -463,9 +427,11 @@ private fun ensureOsmDroidConfigured(context: Context) {
     if (osmdroidConfigured) return
     val appCtx = context.applicationContext
     val cfg = Configuration.getInstance()
-    cfg.load(appCtx, appCtx.getSharedPreferences("osmdroid_prefs", Context.MODE_PRIVATE))
-    cfg.userAgentValue = appCtx.packageName
-    val basePath = File(appCtx.cacheDir, "osmdroid")
+    cfg.load(appCtx, appCtx.getSharedPreferences("osmdroid_prefs_v5", Context.MODE_PRIVATE))
+    cfg.userAgentValue = "PilgrimYatraApp/1.0 (Android)"
+    // Remove legacy cache folders that could hold stale Mapnik/Carto placeholder tiles
+    runCatching { File(appCtx.cacheDir, "osmdroid").deleteRecursively() }
+    val basePath = File(appCtx.cacheDir, "osmdroid_arcgis_v5")
     basePath.mkdirs()
     cfg.osmdroidBasePath = basePath
     val tileCache = File(basePath, "tiles")
@@ -479,9 +445,8 @@ fun LiveTripRouteMapCard(
     title: String,
     waypoints: List<RouteWaypoint>,
     modifier: Modifier = Modifier,
-    mapHeight: Dp = 235.dp
+    mapHeight: Dp = 250.dp
 ) {
-    val context = LocalContext.current
     var summary by remember(waypoints) {
         mutableStateOf(computeDirectFallbackRoute(waypoints))
     }
@@ -489,6 +454,7 @@ fun LiveTripRouteMapCard(
     var recenterTrigger by remember { mutableIntStateOf(0) }
     var focusedWaypoint by remember { mutableStateOf<RouteWaypoint?>(null) }
     var showFullscreenMap by remember { mutableStateOf(false) }
+    var useAtlasTiles by remember { mutableStateOf(false) }
 
     LaunchedEffect(waypoints) {
         focusedWaypoint = null
@@ -505,9 +471,10 @@ fun LiveTripRouteMapCard(
             title = title,
             summary = summary,
             focusedWaypoint = focusedWaypoint,
+            useAtlasTiles = useAtlasTiles,
+            onToggleTileStyle = { useAtlasTiles = !useAtlasTiles },
             onSelectWaypoint = { focusedWaypoint = it },
-            onDismiss = { showFullscreenMap = false },
-            onOpenGoogleMaps = { launchGoogleMapsRoute(context, summary.waypoints) }
+            onDismiss = { showFullscreenMap = false }
         )
     }
 
@@ -606,17 +573,32 @@ fun LiveTripRouteMapCard(
                 OsmRouteMapView(
                     summary = summary,
                     focusedWaypoint = focusedWaypoint,
+                    useAtlasTiles = useAtlasTiles,
                     recenterTrigger = recenterTrigger,
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Top-right Fit & Expand Floating Controls
+                // Top-right Layer, Fit & Fullscreen Controls
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Surface(
+                        onClick = { useAtlasTiles = !useAtlasTiles },
+                        shape = RoundedCornerShape(10.dp),
+                        color = PureWhite.copy(alpha = 0.94f),
+                        shadowElevation = 4.dp
+                    ) {
+                        Text(
+                            text = if (useAtlasTiles) "Streets" else "Terrain",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = SacredForestJade,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                        )
+                    }
                     Surface(
                         onClick = {
                             focusedWaypoint = null
@@ -651,7 +633,7 @@ fun LiveTripRouteMapCard(
                 }
             }
 
-            // Quick focus stop chips
+            // Quick focus stop chips (pan & zoom in-app)
             if (summary.waypoints.isNotEmpty()) {
                 Row(
                     modifier = Modifier
@@ -662,7 +644,9 @@ fun LiveTripRouteMapCard(
                     summary.waypoints.forEach { wp ->
                         val isFocused = focusedWaypoint?.id == wp.id
                         Surface(
-                            onClick = { focusedWaypoint = wp },
+                            onClick = {
+                                focusedWaypoint = if (isFocused) null else wp
+                            },
                             shape = RoundedCornerShape(50),
                             color = if (isFocused) {
                                 MaterialTheme.colorScheme.primary
@@ -686,47 +670,6 @@ fun LiveTripRouteMapCard(
                     }
                 }
             }
-
-            // Google Maps Full Trip Route Launcher
-            if (summary.waypoints.size >= 2) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { showFullscreenMap = true },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        PilgrimIcon(
-                            imageVector = PilgrimIcons.YatraScrollMap,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Inspect Map", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                    Button(
-                        onClick = { launchGoogleMapsRoute(context, summary.waypoints) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SacredForestJade,
-                            contentColor = PureWhite
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.weight(1.25f)
-                    ) {
-                        PilgrimIcon(
-                            imageVector = PilgrimIcons.OpenExternal,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open Route in Google Maps", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
         }
     }
 }
@@ -736,9 +679,10 @@ private fun FullscreenRouteMapDialog(
     title: String,
     summary: RoutePathSummary,
     focusedWaypoint: RouteWaypoint?,
+    useAtlasTiles: Boolean,
+    onToggleTileStyle: () -> Unit,
     onSelectWaypoint: (RouteWaypoint?) -> Unit,
-    onDismiss: () -> Unit,
-    onOpenGoogleMaps: () -> Unit
+    onDismiss: () -> Unit
 ) {
     var recenterTrigger by remember { mutableIntStateOf(0) }
 
@@ -785,29 +729,48 @@ private fun FullscreenRouteMapDialog(
                     OsmRouteMapView(
                         summary = summary,
                         focusedWaypoint = focusedWaypoint,
+                        useAtlasTiles = useAtlasTiles,
                         recenterTrigger = recenterTrigger,
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    Surface(
-                        onClick = {
-                            onSelectWaypoint(null)
-                            recenterTrigger++
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        color = PureWhite.copy(alpha = 0.94f),
-                        shadowElevation = 4.dp,
+                    Row(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(14.dp)
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "Fit Whole Route",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1A1C1E),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                        )
+                        Surface(
+                            onClick = onToggleTileStyle,
+                            shape = RoundedCornerShape(12.dp),
+                            color = PureWhite.copy(alpha = 0.94f),
+                            shadowElevation = 4.dp
+                        ) {
+                            Text(
+                                text = if (useAtlasTiles) "Streets" else "Terrain",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = SacredForestJade,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                onSelectWaypoint(null)
+                                recenterTrigger++
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = PureWhite.copy(alpha = 0.94f),
+                            shadowElevation = 4.dp
+                        ) {
+                            Text(
+                                text = "Fit Whole Route",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1A1C1E),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
                     }
                 }
 
@@ -826,7 +789,7 @@ private fun FullscreenRouteMapDialog(
                         summary.waypoints.forEach { wp ->
                             val selected = focusedWaypoint?.id == wp.id
                             Surface(
-                                onClick = { onSelectWaypoint(wp) },
+                                onClick = { onSelectWaypoint(if (selected) null else wp) },
                                 shape = RoundedCornerShape(50),
                                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -843,7 +806,7 @@ private fun FullscreenRouteMapDialog(
                     }
 
                     Button(
-                        onClick = onOpenGoogleMaps,
+                        onClick = onDismiss,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = SacredForestJade,
@@ -854,12 +817,12 @@ private fun FullscreenRouteMapDialog(
                             .height(48.dp)
                     ) {
                         PilgrimIcon(
-                            imageVector = PilgrimIcons.OpenExternal,
+                            imageVector = PilgrimIcons.YatraScrollMap,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Navigate Whole Trip in Google Maps", fontWeight = FontWeight.Bold)
+                        Text("Back to Trip Plan", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -871,6 +834,7 @@ private fun FullscreenRouteMapDialog(
 private fun OsmRouteMapView(
     summary: RoutePathSummary,
     focusedWaypoint: RouteWaypoint?,
+    useAtlasTiles: Boolean,
     recenterTrigger: Int,
     modifier: Modifier = Modifier
 ) {
@@ -881,7 +845,8 @@ private fun OsmRouteMapView(
 
     val mapView = remember {
         MapView(context).apply {
-            setTileSource(TileSourceFactory.MAPNIK)
+            setTileSource(ArcGisStreetTileSource)
+            setUseDataConnection(true)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isTilesScaledToDpi = true
@@ -905,6 +870,13 @@ private fun OsmRouteMapView(
                 }
                 false
             }
+        }
+    }
+
+    LaunchedEffect(useAtlasTiles) {
+        val targetSource = if (useAtlasTiles) ArcGisTopoTileSource else ArcGisStreetTileSource
+        if (mapView.tileProvider.tileSource.name() != targetSource.name()) {
+            mapView.setTileSource(targetSource)
         }
     }
 
@@ -949,6 +921,7 @@ private fun OsmRouteMapView(
                 mv.overlays.add(mainRoute)
             }
 
+            var focusedMarker: Marker? = null
             summary.waypoints.forEach { wp ->
                 val marker = Marker(mv).apply {
                     position = GeoPoint(wp.lat, wp.lng)
@@ -961,12 +934,16 @@ private fun OsmRouteMapView(
                         isOrigin = wp.isOrigin
                     )
                 }
+                if (focusedWaypoint?.id == wp.id) {
+                    focusedMarker = marker
+                }
                 mv.overlays.add(marker)
             }
 
             mv.post {
                 if (focusedWaypoint != null) {
                     mv.controller.animateTo(GeoPoint(focusedWaypoint.lat, focusedWaypoint.lng), 9.5, 450L)
+                    focusedMarker?.showInfoWindow()
                 } else {
                     val allPts = (geoPoints + summary.waypoints.map { GeoPoint(it.lat, it.lng) })
                     when {

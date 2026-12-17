@@ -243,12 +243,20 @@ data class BookingRecord(
     val contactPhone: String = "",
     val contactEmail: String = "",
     val baseFareInr: Int = 0,
-    val taxesAndFeesInr: Int = 0
+    val taxesAndFeesInr: Int = 0,
+    val refundAmountInr: Int = 0,
+    val cancellationFeeInr: Int = 0,
+    val refundPercent: Int = 0,
+    val cancellationReason: String = "",
+    val cancellationPolicyTier: String = "",
+    val canceledAt: Long = 0L,
+    val refundStatus: String = "" // "" | REFUND_INITIATED | NO_REFUND | CANCELLED_UNPAID
 ) {
     val isCanceled: Boolean
         get() = status.equals("CANCELLED", ignoreCase = true) ||
             status.equals("CANCELED", ignoreCase = true) ||
-            paymentStatus.equals("CANCELLED", ignoreCase = true)
+            paymentStatus.equals("CANCELLED", ignoreCase = true) ||
+            refundStatus.equals("REFUND_INITIATED", ignoreCase = true)
 
     val isCompleted: Boolean
         get() = status.equals("COMPLETED", ignoreCase = true) ||

@@ -12,12 +12,10 @@ import com.yatrasetu.app.domain.model.LambdaTripLeg
 import com.yatrasetu.app.ui.planner.AiPlannerInputState
 import com.yatrasetu.app.ui.planner.CityGeoCatalog
 import com.yatrasetu.app.ui.planner.PlannerMemberDraft
-import com.yatrasetu.app.ui.planner.buildGoogleMapsUrlStringPure
 import com.yatrasetu.app.ui.planner.buildPlannedItineraryWaypoints
 import com.yatrasetu.app.ui.planner.buildSelectionRouteWaypoints
 import com.yatrasetu.app.ui.planner.computeDirectFallbackRoute
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,7 +42,7 @@ class PlannerRouteAndAwsPayloadTest {
     }
 
     @Test
-    fun plannedItineraryWaypointsAndGoogleMapsUrlCoverWholeTripRoute() {
+    fun plannedItineraryWaypointsAndRouteCoverWholeTrip() {
         val plan = LambdaPlanResponse(
             recommendedDates = "2026-12-20 (3 Days)",
             days = listOf(
@@ -75,12 +73,10 @@ class PlannerRouteAndAwsPayloadTest {
         )
 
         assertEquals(4, waypoints.size)
-        val url = buildGoogleMapsUrlStringPure(waypoints)
-        assertNotNull(url)
-        assertTrue(url!!.contains("origin=17.6868,83.2185"))
-        assertTrue(url.contains("destination=13.2797,79.0439"))
-        assertTrue(url.contains("waypoints=13.6833,79.3472|13.7498,79.6984"))
-        assertTrue(url.contains("travelmode=driving"))
+        assertTrue(waypoints[0].isOrigin)
+        assertEquals("tirupati", waypoints[1].id)
+        assertEquals("srikalahasti", waypoints[2].id)
+        assertEquals("kanipakam", waypoints[3].id)
 
         val routeSummary = computeDirectFallbackRoute(waypoints)
         assertTrue(routeSummary.totalDistanceKm > 500.0)

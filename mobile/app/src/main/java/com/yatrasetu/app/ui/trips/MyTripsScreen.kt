@@ -30,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -436,12 +435,18 @@ private fun ReplicatedBookingCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val extra = booking.assignedPartner.ifBlank { booking.subtitle }
+                    val extra = if (isCanceled && booking.refundAmountInr > 0) {
+                        "Refund ₹${booking.refundAmountInr} (${booking.refundPercent}%) · ${booking.refundStatus.ifBlank { "REFUND_INITIATED" }}"
+                    } else if (isCanceled && booking.amountInr > 0) {
+                        "Canceled · No Refund (${booking.cancellationPolicyTier.ifBlank { "<4h rule" }})"
+                    } else {
+                        booking.assignedPartner.ifBlank { booking.subtitle }
+                    }
                     if (extra.isNotBlank()) {
                         Text(
                             text = extra,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isCanceled && booking.refundAmountInr > 0) SacredForestJade else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -489,15 +494,31 @@ private fun ReplicatedBookingCard(
                     }
 
                     if (!isCanceled && !isPast) {
-                        TextButton(
+                        OutlinedButton(
                             onClick = onCancel,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, VermilionCrimson.copy(alpha = 0.45f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 34.dp)
                         ) {
                             Text(
-                                text = "Cancel",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary,
-                                fontWeight = FontWeight.SemiBold
+                                text = "Cancel Ticket",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = VermilionCrimson,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else if (isCanceled && booking.refundAmountInr > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = JadeTint
+                        ) {
+                            Text(
+                                text = "Refund ₹${booking.refundAmountInr}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = SacredForestJade,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                     }
