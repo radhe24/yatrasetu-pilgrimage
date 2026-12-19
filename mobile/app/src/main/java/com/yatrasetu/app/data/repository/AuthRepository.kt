@@ -232,6 +232,13 @@ class AuthRepository(
         kotlinx.coroutines.withTimeoutOrNull(2_500L) { task.await() }
     }
 
+    suspend fun updateUserRole(uid: String, role: String): Result<Unit> = runCatching {
+        val normalized = com.yatrasetu.app.domain.model.RolePermissions.normalizeRole(role)
+        val task = usersCollection.document(uid)
+            .set(mapOf("role" to normalized), SetOptions.merge())
+        kotlinx.coroutines.withTimeoutOrNull(2_500L) { task.await() }
+    }
+
     suspend fun updateHomeStation(uid: String, homeStation: String): Result<Unit> = runCatching {
         val task = usersCollection.document(uid)
             .set(mapOf("homeStation" to homeStation), SetOptions.merge())

@@ -637,10 +637,15 @@ fun YatraMainShell(
             }
 
             composable(YatraRoutes.COMMUNITY) {
+                val effectiveCommunityName = com.yatrasetu.app.domain.model.RolePermissions.anonymizeIdentity(
+                    uid = userSession.uid,
+                    realName = userSession.name,
+                    incognitoEnabled = profileState.uiSettings.incognitoModeEnabled
+                )
                 CommunityScreen(
                     uiState = communityState,
                     currentUid = userSession.uid,
-                    userName = userSession.name,
+                    userName = effectiveCommunityName,
                     onSearchQueryChange = communityViewModel::onSearchQueryChange,
                     onSortChange = communityViewModel::onSortChange,
                     onCreatePost = communityViewModel::createPost,
@@ -658,6 +663,7 @@ fun YatraMainShell(
                     onSetDarkMode = profileViewModel::setDarkMode,
                     onSetNotifications = profileViewModel::setNotificationsEnabled,
                     onSetAccessibility = profileViewModel::setAccessibilityLargeText,
+                    onSetIncognitoMode = profileViewModel::setIncognitoMode,
                     onSelectLanguage = profileViewModel::setLanguage,
                     onUpdatePersonalInfo = profileViewModel::updatePersonalInfo,
                     onUpdateVerifiedId = profileViewModel::updateVerifiedId,

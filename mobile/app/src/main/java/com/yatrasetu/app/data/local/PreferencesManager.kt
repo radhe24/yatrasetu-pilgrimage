@@ -25,6 +25,7 @@ data class AppUiSettings(
     val darkModeEnabled: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val accessibilityLargeText: Boolean = false,
+    val incognitoModeEnabled: Boolean = false,
     val verifiedIdLabel: String = "Aadhaar **** 4821 · Verified",
     val favoriteTempleIdsCsv: String = "tirupati,golden_temple"
 )
@@ -41,6 +42,7 @@ class PreferencesManager(private val context: Context) {
         val DARK_MODE = booleanPreferencesKey("dark_mode_enabled")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val ACCESSIBILITY_LARGE_TEXT = booleanPreferencesKey("accessibility_large_text")
+        val INCOGNITO_MODE = booleanPreferencesKey("incognito_mode_enabled")
         val VERIFIED_ID_LABEL = stringPreferencesKey("verified_id_label")
         val FAVORITE_TEMPLE_IDS = stringPreferencesKey("favorite_temple_ids")
         val COMMUNITY_CACHE_JSON = stringPreferencesKey("community_cache_json")
@@ -72,6 +74,7 @@ class PreferencesManager(private val context: Context) {
             darkModeEnabled = prefs[Keys.DARK_MODE] ?: false,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             accessibilityLargeText = prefs[Keys.ACCESSIBILITY_LARGE_TEXT] ?: false,
+            incognitoModeEnabled = prefs[Keys.INCOGNITO_MODE] ?: false,
             verifiedIdLabel = prefs[Keys.VERIFIED_ID_LABEL] ?: "Aadhaar **** 4821 · Verified",
             favoriteTempleIdsCsv = prefs[Keys.FAVORITE_TEMPLE_IDS] ?: "tirupati,golden_temple"
         )
@@ -111,6 +114,10 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setAccessibilityLargeText(enabled: Boolean) {
         context.yatraPrefs.edit { it[Keys.ACCESSIBILITY_LARGE_TEXT] = enabled }
+    }
+
+    suspend fun setIncognitoMode(enabled: Boolean) {
+        context.yatraPrefs.edit { it[Keys.INCOGNITO_MODE] = enabled }
     }
 
     suspend fun setVerifiedIdLabel(label: String) {

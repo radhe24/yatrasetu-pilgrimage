@@ -93,11 +93,32 @@ class ProfileViewModel(
         viewModelScope.launch { preferencesManager.setAccessibilityLargeText(enabled) }
     }
 
+    fun setIncognitoMode(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesManager.setIncognitoMode(enabled)
+            feedbackMessage.value = if (enabled) {
+                "Incognito Identity Shield ON — your identity is hidden in presence & help logs."
+            } else {
+                "Incognito Identity Shield OFF."
+            }
+        }
+    }
+
     fun setLanguage(lang: AppLanguage) {
         viewModelScope.launch {
             preferencesManager.setLanguage(lang.code)
             authRepository.updateLanguageInCloud(uid, lang.code)
             feedbackMessage.value = "Language set to ${lang.nativeLabel}."
+        }
+    }
+
+    fun updateUserRole(role: String) {
+        val normalized = com.yatrasetu.app.domain.model.RolePermissions.normalizeRole(role)
+        viewModelScope.launch {
+            authRepository.updateUserRole(uid, normalized).fold(
+                onSuccess = { feedbackMessage.value = "Active RBAC role set to $normalized." },
+                onFailure = { feedbackMessage.value = it.localizedMessage }
+            )
         }
     }
 

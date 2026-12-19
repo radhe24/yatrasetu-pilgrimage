@@ -558,6 +558,52 @@ data class LambdaTripLeg(
     val pilgrimTip: String = ""
 )
 
+/**
+ * Role-based access control (RBAC) & visitor presence privacy policy helper (R4).
+ * Ensures only TEMPLE_ADMIN and SECURITY_STAFF can inspect aggregate telemetry or manage alerts,
+ * and strips any PII / biometric fields from presence payloads.
+ */
+object RolePermissions {
+    val VALID_ROLES: List<String> = listOf("PILGRIM", "TEMPLE_ADMIN", "SECURITY_STAFF")
+    private val FORBIDDEN_PRESENCE_PII_KEYS = setOf(
+        "visitorName", "visitorUid", "faceEncoding", "phone", "phoneNumber",
+        "email", "imageUrl", "aadhaar", "idNumber", "macAddress", "deviceId"
+    )
+
+    fun normalizeRole(role: String?): String {
+        val upper = role?.trim()?.uppercase().orEmpty()
+        return if (upper in VALID_ROLES) upper else "PILGRIM"
+    }
+
+    fun canViewAdminTelemetry(role: String?): Boolean {
+        val norm = normalizeRole(role)
+        return norm == "TEMPLE_ADMIN" || norm == "SECURITY_STAFF"
+    }
+
+    fun canManageSecurityAlerts(role: String?): Boolean {
+        val norm = normalizeRole(role)
+        return norm == "TEMPLE_ADMIN" || norm == "SECURITY_STAFF"
+    }
+
+    fun canExportPresenceData(role: String?): Boolean {
+        return normalizeRole(role) == "TEMPLE_ADMIN"
+    }
+
+    fun sanitizePresencePayload(raw: Map<String, Any?>): Map<String, Any?> {
+        return raw.filterKeys { key -> key !in FORBIDDEN_PRESENCE_PII_KEYS }
+    }
+
+    fun anonymizeIdentity(uid: String, realName: String, incognitoEnabled: Boolean): String {
+        if (!incognitoEnabled) return realName
+        val suffix = uid.takeLast(4).ifBlank { "ANON" }.uppercase()
+        return "Anonymous Pilgrim #$suffix"
+    }
+
+    fun maskEmail(email: String, incognitoEnabled: Boolean): String {
+        return if (incognitoEnabled) "hidden@incognito.pilgrim" else email
+    }
+}
+
 data class CircuitPreset(
     val id: String,
     val title: String,

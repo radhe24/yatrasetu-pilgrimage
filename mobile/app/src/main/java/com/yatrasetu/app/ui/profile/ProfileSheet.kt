@@ -65,6 +65,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.yatrasetu.app.data.repository.UserSession
 import com.yatrasetu.app.domain.model.AppLanguage
+import com.yatrasetu.app.domain.model.RolePermissions
 import com.yatrasetu.app.domain.model.Temple
 import com.yatrasetu.app.domain.model.TripRecord
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
@@ -101,6 +102,7 @@ fun ProfileSheet(
     onSetDarkMode: (Boolean) -> Unit,
     onSetNotifications: (Boolean) -> Unit,
     onSetAccessibility: (Boolean) -> Unit,
+    onSetIncognitoMode: (Boolean) -> Unit = {},
     onSelectLanguage: (AppLanguage) -> Unit,
     onUpdatePersonalInfo: (
         name: String,
@@ -125,9 +127,12 @@ fun ProfileSheet(
     val context = LocalContext.current
     val s = LocalAppStrings.current
     var activeDialog by remember { mutableStateOf<ProfileDialogType?>(null) }
-    val displayName = uiState.userProfile.name.takeIf { it.isNotBlank() && it != "Pilgrim" }
+    val isIncognito = uiState.uiSettings.incognitoModeEnabled
+    val rawName = uiState.userProfile.name.takeIf { it.isNotBlank() && it != "Pilgrim" }
         ?: userSession.name.ifBlank { "Pilgrim Devotee" }
-    val displayEmail = uiState.userProfile.email.ifBlank { userSession.email.ifBlank { "pilgrim@yatrasetu.in" } }
+    val displayName = RolePermissions.anonymizeIdentity(userSession.uid, rawName, isIncognito)
+    val rawEmail = uiState.userProfile.email.ifBlank { userSession.email.ifBlank { "pilgrim@yatrasetu.in" } }
+    val displayEmail = RolePermissions.maskEmail(rawEmail, isIncognito)
     val displayPhoto = uiState.userProfile.photoUrl.ifBlank { userSession.photoUrl }
     val displayPhone = uiState.userProfile.phoneNumber.ifBlank { userSession.phoneNumber }
     val displayAge = uiState.userProfile.age
@@ -424,28 +429,137 @@ fun ProfileSheet(
         item {
             ProfileSectionCard(title = s.privacyNoticeTitle) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    val isAdmin = uiState.userProfile.role.equals("TEMPLE_ADMIN", ignoreCase = true) ||
-                        uiState.userProfile.role.equals("SECURITY_STAFF", ignoreCase = true)
+                    val currentRole = RolePermissions.normalizeRole(uiState.userProfile.role)
+                    val canViewTelemetry = RolePermissions.canViewAdminTelemetry(currentRole)
+                    val canExport = RolePermissions.canExportPresenceData(currentRole)
+
+                    // Incognito Identity Shield Toggle (Protects Pilgrim Identity)
+                    ProfileSwitchRow(
+                        icon = PilgrimIcons.SafetyAdvisory,
+                        label = tr("Incognito Identity Shield"),
+                        checked = isIncognito,
+                        onCheckedChange = onSetIncognitoMode
+                    )
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = JadeTint
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isIncognito) JadeTint else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (isIncognito) {
+                                    "Incognito Active · Public & Presence Alias: $displayName"
+                                } else {
+                                    "Standard Identity · Showing: $displayName"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isIncognito) SacredForestJade else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isIncognito) {
+                                    "Your real name, email, phone & photo are hidden from crowd telemetry, community posts, and help logs."
+                                } else {
+                                    "Enable Incognito Shield to browse, request help, and check crowd status anonymously."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (canViewTelemetry) AmberTint else JadeTint
+                        ) {
+                            Text(
+                                text = when (currentRole) {
+                                    "TEMPLE_ADMIN" -> s.roleAdminLabel
+                                    "SECURITY_STAFF" -> "${tr("Role")}: SECURITY_STAFF"
+                                    else -> s.rolePilgrimLabel
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (canViewTelemetry) MarigoldAmber else SacredForestJade,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                         Text(
-                            text = if (isAdmin) s.roleAdminLabel else s.rolePilgrimLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = SacredForestJade,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            text = if (canViewTelemetry) tr("Admin Telemetry Unlocked") else tr("Standard Pilgrim View"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+
                     Text(
                         text = s.privacyNoticeBody,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (canViewTelemetry) {
+                                    "Aggregate Gate Telemetry (${uiState.temples.size} shrines · Zero PII)"
+                                } else {
+                                    "Admin Gate Telemetry & Alert Controls: Locked (Requires TEMPLE_ADMIN or SECURITY_STAFF)"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (canViewTelemetry) SacredForestJade else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (canViewTelemetry) {
+                                uiState.temples.take(3).forEach { temple ->
+                                    val crowd = uiState.liveCrowdMap[temple.id]
+                                    val status = crowd?.status ?: "LOW"
+                                    val wait = crowd?.waitMins ?: 15
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = temple.name.substringBefore(" "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text(
+                                            text = "$status · ${wait}m wait (Anonymous)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (canExport) {
+                                        "Export Permission: Aggregate counts only (PII fields stripped)"
+                                    } else {
+                                        "Export Permission: Disabled for SECURITY_STAFF"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

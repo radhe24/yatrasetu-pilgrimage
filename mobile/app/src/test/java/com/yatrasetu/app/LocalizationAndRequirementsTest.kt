@@ -81,5 +81,46 @@ class LocalizationAndRequirementsTest {
         val crowd = LiveCrowd(templeId = "tirumala_tirupati", status = "MODERATE", waitMins = 35)
         assertEquals("MODERATE", crowd.status)
         assertEquals(35, crowd.waitMins)
+
+        // RBAC permission checks (R4)
+        assertTrue(!com.yatrasetu.app.domain.model.RolePermissions.canViewAdminTelemetry("PILGRIM"))
+        assertTrue(com.yatrasetu.app.domain.model.RolePermissions.canViewAdminTelemetry("TEMPLE_ADMIN"))
+        assertTrue(com.yatrasetu.app.domain.model.RolePermissions.canViewAdminTelemetry("SECURITY_STAFF"))
+        assertTrue(!com.yatrasetu.app.domain.model.RolePermissions.canExportPresenceData("SECURITY_STAFF"))
+        assertTrue(com.yatrasetu.app.domain.model.RolePermissions.canExportPresenceData("TEMPLE_ADMIN"))
+
+        // Visitor presence PII sanitization check (R4)
+        val rawTelemetry = mapOf<String, Any?>(
+            "totalEntries" to 120,
+            "totalExits" to 95,
+            "currentlyInside" to 25,
+            "visitorName" to "Aarav",
+            "faceEncoding" to listOf(0.1, 0.2),
+            "phone" to "9876543210",
+            "email" to "test@example.com"
+        )
+        val sanitized = com.yatrasetu.app.domain.model.RolePermissions.sanitizePresencePayload(rawTelemetry)
+        assertEquals(120, sanitized["totalEntries"])
+        assertEquals(25, sanitized["currentlyInside"])
+        assertTrue(!sanitized.containsKey("visitorName"))
+        assertTrue(!sanitized.containsKey("faceEncoding"))
+        assertTrue(!sanitized.containsKey("phone"))
+        assertTrue(!sanitized.containsKey("email"))
+
+        // Incognito Identity Shield checks (R4)
+        val masked = com.yatrasetu.app.domain.model.RolePermissions.anonymizeIdentity(
+            uid = "user_9876ab",
+            realName = "Aarav Sharma",
+            incognitoEnabled = true
+        )
+        assertEquals("Anonymous Pilgrim #76AB", masked)
+        assertEquals(
+            "Aarav Sharma",
+            com.yatrasetu.app.domain.model.RolePermissions.anonymizeIdentity("user_9876ab", "Aarav Sharma", false)
+        )
+        assertEquals(
+            "hidden@incognito.pilgrim",
+            com.yatrasetu.app.domain.model.RolePermissions.maskEmail("aarav@example.com", true)
+        )
     }
 }

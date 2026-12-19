@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,12 +76,6 @@ import com.yatrasetu.app.ui.theme.SacredForestJade
 import com.yatrasetu.app.ui.theme.SacredSaffron
 import com.yatrasetu.app.ui.theme.VermilionCrimson
 import com.yatrasetu.app.ui.trips.DigitalPassDialog
-
-private data class QuickActionItem(
-    val label: String,
-    val icon: ImageVector,
-    val onClick: () -> Unit
-)
 
 @Composable
 fun ExploreScreen(
@@ -161,35 +154,6 @@ fun ExploreScreen(
         )
     }
 
-    val quickActions = remember(onOpenService, onOpenAiPlanner, s) {
-        listOf(
-            QuickActionItem(s.actDarshan, PilgrimIcons.DarshanPassTicket) {
-                onOpenService(ServiceType.DARSHAN)
-            },
-            QuickActionItem(s.actHotels, PilgrimIcons.DharamshalaStay) {
-                onOpenService(ServiceType.STAY)
-            },
-            QuickActionItem(s.actTripPlan, PilgrimIcons.YatraScrollMap) {
-                onOpenAiPlanner(emptyList())
-            },
-            QuickActionItem(s.actRides, PilgrimIcons.YatraRathTaxi) {
-                onOpenService(ServiceType.CAB)
-            },
-            QuickActionItem(s.actTrains, PilgrimIcons.PilgrimTrain) {
-                onOpenService(ServiceType.TRAIN)
-            },
-            QuickActionItem(s.actFlights, PilgrimIcons.GarudaFlight) {
-                onOpenService(ServiceType.FLIGHT)
-            },
-            QuickActionItem(s.actGuides, PilgrimIcons.ShrineGuide) {
-                showGuidesDialog = true
-            },
-            QuickActionItem(s.actBuses, PilgrimIcons.PilgrimBus) {
-                onOpenService(ServiceType.BUS)
-            }
-        )
-    }
-
     val featuredTemple = uiState.temples.firstOrNull { it.id == "rameswaram" }
         ?: uiState.temples.firstOrNull()
 
@@ -261,19 +225,8 @@ fun ExploreScreen(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(
-                        onClick = onOpenAllServicesHub,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        PilgrimIcon(
-                            imageVector = PilgrimIcons.AllServicesHub,
-                            contentDescription = "All Services",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
                     Box {
                         IconButton(
                             onClick = onOpenCart,
@@ -550,7 +503,7 @@ fun ExploreScreen(
             }
         }
 
-        // 4. Full-Width Rounded Featured Temple Banner
+        // 4. Editorial Sacred Discovery Spotlight Card
         item {
             val heroUrl = featuredTemple?.imageUrl
                 ?: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Ramanathaswamy_Temple_01.jpg/960px-Ramanathaswamy_Temple_01.jpg"
@@ -558,11 +511,11 @@ fun ExploreScreen(
                 onClick = {
                     if (featuredTemple != null) onOpenTempleDetail(featuredTemple.id)
                 },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(24.dp),
                 shadowElevation = 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(176.dp)
+                    .height(192.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     TemplePhotoBanner(
@@ -576,35 +529,68 @@ fun ExploreScreen(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color.Black.copy(alpha = 0.28f),
-                                        Color.Black.copy(alpha = 0.45f),
-                                        Color.Black.copy(alpha = 0.52f)
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.25f),
+                                        Color.Black.copy(alpha = 0.72f)
                                     )
                                 )
                             )
                     )
-                    Column(
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = PureWhite.copy(alpha = 0.92f),
                         modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .align(Alignment.TopStart)
+                            .padding(14.dp)
                     ) {
                         Text(
                             text = s.featuredTemple,
-                            style = MaterialTheme.typography.headlineLarge,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = PureWhite,
-                            textAlign = TextAlign.Center
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
-                        if (featuredTemple != null) {
+                    }
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (featuredTemple != null) {
+                                Text(
+                                    text = featuredTemple.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PureWhite,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = featuredTemple.city,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = PureWhite.copy(alpha = 0.88f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
                             Text(
-                                text = "${featuredTemple.name} · ${featuredTemple.city}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = PureWhite.copy(alpha = 0.92f),
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "${tr("Explore Shrine")} →",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = PureWhite,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -612,26 +598,60 @@ fun ExploreScreen(
             }
         }
 
-        // 5. Clean 4x2 Circular Quick Action Grid (All Travel + Pilgrimage Modes)
+        // 5. Simple & Inviting 2x2 Journey Pillars (Curated Discovery instead of crowded grid)
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                quickActions.chunked(4).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        rowItems.forEach { item ->
-                            QuickCircleAction(
-                                item = item,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = tr("Explore Your Journey"),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    JourneyPillarCard(
+                        title = tr("Darshan Passes"),
+                        subtitle = tr("Live slots & QR"),
+                        icon = PilgrimIcons.DarshanPassTicket,
+                        accentColor = Color(0xFFD95D39),
+                        tintBg = Color(0xFFFFF4EE),
+                        onClick = { onOpenService(ServiceType.DARSHAN) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    JourneyPillarCard(
+                        title = s.actTripPlan,
+                        subtitle = tr("Smart route & map"),
+                        icon = PilgrimIcons.YatraScrollMap,
+                        accentColor = SacredSaffron,
+                        tintBg = Color(0xFFFFF8E8),
+                        onClick = { onOpenAiPlanner(emptyList()) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    JourneyPillarCard(
+                        title = tr("Travel & Stays"),
+                        subtitle = tr("Trains, cabs, hotels & buses"),
+                        icon = PilgrimIcons.AllServicesHub,
+                        accentColor = Color(0xFF0077B6),
+                        tintBg = Color(0xFFEEF7FF),
+                        onClick = onOpenAllServicesHub,
+                        modifier = Modifier.weight(1f)
+                    )
+                    JourneyPillarCard(
+                        title = tr("Local Guides"),
+                        subtitle = tr("Sacred temple stories"),
+                        icon = PilgrimIcons.ShrineGuide,
+                        accentColor = SacredForestJade,
+                        tintBg = Color(0xFFECFDF5),
+                        onClick = { showGuidesDialog = true },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -800,45 +820,59 @@ private fun SearchDropdownRow(
 }
 
 @Composable
-private fun QuickCircleAction(
-    item: QuickActionItem,
+private fun JourneyPillarCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    tintBg: Color,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = PureWhite,
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.22f)),
+        shadowElevation = 2.dp,
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = item.onClick)
-            .padding(horizontal = 3.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = PureWhite,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 2.dp,
-            modifier = Modifier.size(56.dp)
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                PilgrimIcon(
-                    imageVector = item.icon,
-                    contentDescription = item.label,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = tintBg,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    PilgrimIcon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = accentColor,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Text(
-            text = item.label,
-            style = MaterialTheme.typography.labelMedium,
-            fontSize = 11.5.sp,
-            softWrap = false,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
