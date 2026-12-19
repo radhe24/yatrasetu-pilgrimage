@@ -13,15 +13,7 @@ import numpy as np
 from config_store import CameraConfig, GlobalSettings
 from counter_engine import CounterEngine, DetectionAnnotation
 from models_manager import ensure_writable_openvino_env, get_openvino_imgsz, resolve_model_path
-
-
-def parse_video_source(source: str) -> tuple[int | str, bool]:
-    cleaned = source.strip()
-    if cleaned.isdigit():
-        return int(cleaned), False
-    is_url = cleaned.lower().startswith(("http://", "https://", "rtsp://", "rtsps://"))
-    is_file = (not is_url) and Path(cleaned).is_file()
-    return cleaned, is_file
+from stream_capture import open_resilient_capture, parse_video_source
 
 
 def resize_preserve_aspect(frame: np.ndarray, max_w: int = 640, max_h: int = 480) -> np.ndarray:
@@ -228,78 +220,28 @@ class CameraWorker:
         self._model_fixed_imgsz = fixed_imgsz
         return model, fixed_imgsz
 
-    def _open_capture(self, parsed_source: int | str, is_file: bool) -> cv2.VideoCapture:
-        if isinstance(parsed_source, int) and os.name == "nt":
-            cap = cv2.VideoCapture(parsed_source, cv2.CAP_DSHOW)
-            if not cap.isOpened():
-                cap.release()
-                cap = cv2.VideoCapture(parsed_source)
-            if cap.isOpened():
-                try:
-                    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
-                    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-                    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 360)
-                    cap.set(cv2.CAP_PROP_FPS, 30)
-                except Exception:
-                    pass
-        else:
-            if isinstance(parsed_source, str) and parsed_source.lower().startswith(("rtsp://", "rtsps://")):
-                os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp|timeout;4000000|stimeout;4000000"
-            elif isinstance(parsed_source, str) and parsed_source.lower().startswith(("http://", "https://")):
-                # Avoid forcing rtsp_transport onto HTTP MJPEG streams (e.g. DroidCam)
-                os.environ.pop("OPENCV_FFMPEG_CAPTURE_OPTIONS", None)
-            cap = cv2.VideoCapture(parsed_source)
-
-        if not is_file:
-            try:
-                cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-            except Exception:
-                pass
-            for prop_name in ("CAP_PROP_OPEN_TIMEOUT_MSEC", "CAP_PROP_READ_TIMEOUT_MSEC"):
-                prop = getattr(cv2, prop_name, None)
-                if prop is not None:
-                    try:
-                        cap.set(prop, 4000)
-                    except Exception:
-                        pass
-        return cap
-
     def _grab_loop(self) -> None:
-        cap: cv2.VideoCapture | None = None
+        cap: Any = None
         last_source: str | None = None
+        is_file = False
 
         while not self._stop_event.is_set():
             with self._lock:
                 src_str = self.config.source
-            parsed_src, is_file = parse_video_source(src_str)
 
             if cap is None or last_source != src_str:
                 if cap is not None:
                     cap.release()
                 last_source = src_str
-                if (
-                    isinstance(parsed_src, str)
-                    and not parsed_src.lower().startswith(("http://", "https://", "rtsp://", "rtsps://"))
-                    and not Path(parsed_src).exists()
-                ):
-                    with self._lock:
-                        self.status = "reconnecting"
-                        self.status_message = "Stream file not found — retrying"
-                        self.last_error = f"Source not found: {parsed_src}"
-                        self.fps = 0.0
-                        self.infer_fps = 0.0
-                        self.engine.present_count = 0
-                    self._stop_event.wait(2.0)
-                    continue
-
-                cap = self._open_capture(parsed_src, is_file)
-                if not cap.isOpened():
-                    cap.release()
-                    cap = None
+                cap, is_file, open_err = open_resilient_capture(src_str, timeout_sec=4.5)
+                if cap is None or not cap.isOpened():
+                    if cap is not None:
+                        cap.release()
+                        cap = None
                     with self._lock:
                         self.status = "reconnecting"
                         self.status_message = "Reconnecting / Stream Offline"
-                        self.last_error = f"Could not open stream: {src_str}"
+                        self.last_error = open_err or f"Could not open stream: {src_str}"
                         self.fps = 0.0
                         self.infer_fps = 0.0
                         self.engine.present_count = 0

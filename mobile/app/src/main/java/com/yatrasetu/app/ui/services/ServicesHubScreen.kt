@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.ServiceType
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.AzureTeal
@@ -64,10 +66,11 @@ fun ServicesHubScreen(
     onSelectService: (ServiceType) -> Unit,
     onOpenTripPlanner: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     val items = listOf(
         ServiceHubItem(
             type = ServiceType.CAB,
-            title = "Rides, Auto, Bike & Cabs",
+            title = tr("Inter-Temple Cabs"),
             subtitle = "Rapido-style instant pickup with live ride OTP & driver tracking",
             availability = "From ₹7/km",
             icon = PilgrimIcons.YatraRathTaxi,
@@ -76,7 +79,7 @@ fun ServicesHubScreen(
         ),
         ServiceHubItem(
             type = ServiceType.STAY,
-            title = "Hotels, Resorts & Dharamshalas",
+            title = tr("Stays & Dharamshalas"),
             subtitle = "Book any-city hotel rooms or verified temple stays with PIN pass",
             availability = "${uiState.stays.size} catalog + custom",
             icon = PilgrimIcons.DharamshalaStay,
@@ -85,7 +88,7 @@ fun ServicesHubScreen(
         ),
         ServiceHubItem(
             type = ServiceType.TRAIN,
-            title = "Trains & Express Rail",
+            title = tr("Trains"),
             subtitle = "Search any From → To corridor · SL, 3A, 2A & Vande Bharat PNR",
             availability = "${uiState.trains.size} routes + custom",
             icon = PilgrimIcons.PilgrimTrain,
@@ -94,7 +97,7 @@ fun ServicesHubScreen(
         ),
         ServiceHubItem(
             type = ServiceType.BUS,
-            title = "Intercity & Volvo Buses",
+            title = tr("Buses"),
             subtitle = "AC Seater, Sleeper & Multi-Axle coaches for any city route",
             availability = "${uiState.buses.size} coaches + custom",
             icon = PilgrimIcons.PilgrimBus,
@@ -103,7 +106,7 @@ fun ServicesHubScreen(
         ),
         ServiceHubItem(
             type = ServiceType.FLIGHT,
-            title = "Domestic & Pilgrim Flights",
+            title = tr("Flights"),
             subtitle = "Instant boarding pass & gate QR for any origin to destination",
             availability = "${uiState.flights.size} flights + custom",
             icon = PilgrimIcons.GarudaFlight,
@@ -112,7 +115,7 @@ fun ServicesHubScreen(
         ),
         ServiceHubItem(
             type = ServiceType.DARSHAN,
-            title = "Temple Darshan e-Pass",
+            title = tr("Temple Darshan"),
             subtitle = "Special Entry & Senior Priority QR Passes synced with crowd gates",
             availability = "${uiState.temples.size} shrines live",
             icon = PilgrimIcons.MandirGopuram,

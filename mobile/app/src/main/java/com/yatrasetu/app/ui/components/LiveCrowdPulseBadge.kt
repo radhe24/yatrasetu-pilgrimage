@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.LiveCrowd
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.AmberTint
@@ -32,6 +33,7 @@ fun LiveCrowdPulseBadge(
     compactLabel: Boolean = true
 ) {
     val isDark = LocalIsDarkTheme.current
+    val s = LocalAppStrings.current
     val status = (liveCrowd?.status ?: "LOW").uppercase()
     val (bgColor, fgColor) = when (status) {
         "HEAVY" -> (if (isDark) CrimsonTint.copy(alpha = 0.18f) else CrimsonTint) to VermilionCrimson
@@ -39,10 +41,16 @@ fun LiveCrowdPulseBadge(
         else -> (if (isDark) JadeTint.copy(alpha = 0.18f) else JadeTint) to SacredForestJade
     }
 
+    val statusText = when (status) {
+        "HEAVY" -> s.crowdHigh
+        "MODERATE" -> s.crowdMedium
+        else -> s.crowdLow
+    }
+    val waitMins = liveCrowd?.waitMins ?: 15
     val text = if (compactLabel) {
-        liveCrowd?.badgeLabel ?: "Low Crowd"
+        statusText
     } else {
-        liveCrowd?.detailedLabel ?: "Low Crowd · ~15m wait"
+        "$statusText · ${String.format(s.waitMinsFmt, waitMins)}"
     }
 
     Surface(

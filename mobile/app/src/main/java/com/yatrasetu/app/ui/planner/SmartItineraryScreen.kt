@@ -83,6 +83,7 @@ import com.yatrasetu.app.domain.model.LambdaPlanResponse
 import com.yatrasetu.app.domain.model.LambdaTripDay
 import com.yatrasetu.app.domain.model.LambdaTripLeg
 import com.yatrasetu.app.domain.model.ServiceType
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.JadeTint
@@ -270,7 +271,7 @@ fun SmartItineraryScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Trip Planner",
+                    text = tr("Trip Planner"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -376,7 +377,7 @@ fun SmartItineraryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Route Overview",
+                            text = tr("Route Overview"),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -388,7 +389,7 @@ fun SmartItineraryScreen(
                                 color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Text(
-                                    text = "Configure",
+                                    text = tr("Configure"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.secondary,
                                     fontWeight = FontWeight.Bold,
@@ -425,8 +426,8 @@ fun SmartItineraryScreen(
                                         text = when {
                                             uiState.isRerouting -> "Rerouting..."
                                             uiState.isGenerating -> "Optimizing"
-                                            uiState.isPlanCustomized -> "Recalculate AWS"
-                                            else -> "AI Optimize"
+                                            uiState.isPlanCustomized -> tr("Recalculate AWS")
+                                            else -> tr("AI Optimize")
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary,
@@ -586,7 +587,7 @@ fun SmartItineraryScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Your Itinerary",
+                    text = tr("Your Itinerary"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground

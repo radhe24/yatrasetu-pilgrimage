@@ -40,6 +40,7 @@ import com.yatrasetu.app.domain.model.BookingRecord
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.TravelerInfo
 import com.yatrasetu.app.ui.components.DeterministicQrMatrix
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.AmberTint
@@ -299,7 +300,7 @@ fun DigitalPassDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Service Details",
+                            text = tr("Service Details"),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -318,7 +319,7 @@ fun DigitalPassDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Passenger / Guest Manifest (${travelers.size})",
+                            text = "${tr("Passenger / Guest Manifest")} (${travelers.size})",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -351,7 +352,7 @@ fun DigitalPassDialog(
                                     .weight(1f)
                                     .heightIn(min = 44.dp)
                             ) {
-                                Text(nextLabel, fontWeight = FontWeight.Bold)
+                                Text(tr(nextLabel), fontWeight = FontWeight.Bold)
                             }
                         }
 

@@ -53,6 +53,8 @@ import com.yatrasetu.app.domain.model.CancellationRefundCalculator
 import com.yatrasetu.app.domain.model.CancellationRefundQuote
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.CrimsonTint
@@ -84,6 +86,7 @@ fun CancelBookingScreen(
     onDoneAfterCancel: () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
+    val s = LocalAppStrings.current
     val scope = rememberCoroutineScope()
 
     var selectedReason by remember { mutableStateOf(CancellationReasons.first()) }
@@ -129,7 +132,7 @@ fun CancelBookingScreen(
                         }
                         Column {
                             Text(
-                                text = if (canceledReceipt != null) "Cancellation Confirmed" else "Cancel Booking & Refund",
+                                text = if (canceledReceipt != null) s.cancellationConfirmedTitle else s.cancelBookingTitle,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -187,7 +190,7 @@ fun CancelBookingScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 50.dp)
                         ) {
-                            Text("Back to My Bookings", fontWeight = FontWeight.Bold)
+                            Text(s.backToBookings, fontWeight = FontWeight.Bold)
                         }
                     } else if (quote != null) {
                         val finalReason = buildString {
@@ -234,9 +237,9 @@ fun CancelBookingScreen(
                                 Text("Syncing Cancellation & Refund...", fontWeight = FontWeight.Bold)
                             } else {
                                 val ctaLabel = if (quote.refundAmountInr > 0) {
-                                    "Confirm Cancel & Refund ₹${quote.refundAmountInr}"
+                                    "${s.confirmCancelButton} (₹${quote.refundAmountInr})"
                                 } else {
-                                    "Confirm Ticket Cancellation"
+                                    s.confirmCancelButton
                                 }
                                 Text(ctaLabel, fontWeight = FontWeight.Bold)
                             }
@@ -249,7 +252,7 @@ fun CancelBookingScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 46.dp)
                         ) {
-                            Text("Keep Booking", fontWeight = FontWeight.SemiBold)
+                            Text(s.keepBookingButton, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -401,7 +404,7 @@ fun CancelBookingScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Refund Calculation",
+                                text = tr("Refund Calculation"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -454,9 +457,9 @@ fun CancelBookingScreen(
                             }
                         }
 
-                        RefundLine("Amount Paid", "₹${activeQuote.paidAmountInr}")
+                        RefundLine(tr("Amount Paid"), "₹${activeQuote.paidAmountInr}")
                         RefundLine(
-                            label = "Cancellation Deduction",
+                            label = tr("Cancellation Deduction"),
                             value = if (activeQuote.cancellationFeeInr > 0) "-₹${activeQuote.cancellationFeeInr}" else "₹0",
                             highlightNegative = activeQuote.cancellationFeeInr > 0
                         )
@@ -495,7 +498,7 @@ fun CancelBookingScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Time-Based Cancellation Policy",
+                            text = tr("Time-Based Cancellation Policy"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -559,7 +562,7 @@ fun CancelBookingScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Reason for Cancellation",
+                            text = tr("Reason for Cancellation"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -669,7 +672,7 @@ private fun CancellationConfirmedBody(
                     }
 
                     Text(
-                        text = "Booking Canceled & Synced",
+                        text = tr("Booking Canceled & Synced"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )

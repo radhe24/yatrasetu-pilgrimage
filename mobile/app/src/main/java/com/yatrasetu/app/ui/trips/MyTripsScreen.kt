@@ -42,6 +42,8 @@ import com.yatrasetu.app.domain.model.BookingRecord
 import com.yatrasetu.app.domain.model.ServiceType
 import com.yatrasetu.app.domain.model.TripRecord
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.AmberTint
@@ -70,6 +72,7 @@ fun MyTripsScreen(
     onOpenAllServices: () -> Unit,
     onOpenTripPlanner: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     uiState.selectedBookingForDialog?.let { activeBooking ->
         DigitalPassDialog(
             booking = activeBooking,
@@ -100,7 +103,7 @@ fun MyTripsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "My Bookings",
+                    text = s.myBookingsTitle,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -113,7 +116,7 @@ fun MyTripsScreen(
                         color = JadeTint
                     ) {
                         Text(
-                            text = "${uiState.activeTicketsCount} Active",
+                            text = "${uiState.activeTicketsCount} ${s.filterActive}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = SacredForestJade,
@@ -170,6 +173,12 @@ fun MyTripsScreen(
         ) {
             BookingCategoryTab.entries.forEach { tab ->
                 val selected = tab == uiState.selectedCategory
+                val tabLabel = when (tab) {
+                    BookingCategoryTab.ALL -> s.catAll
+                    BookingCategoryTab.DARSHAN -> s.catDarshan
+                    BookingCategoryTab.ACCOMMODATION -> s.catStays
+                    BookingCategoryTab.TRANSPORT -> s.catTransport
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -178,7 +187,7 @@ fun MyTripsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = tab.label,
+                        text = tabLabel,
                         style = MaterialTheme.typography.labelLarge,
                         fontSize = 13.sp,
                         maxLines = 1,
@@ -221,6 +230,11 @@ fun MyTripsScreen(
                 ) {
                     BookingStatusFilter.entries.forEach { filter ->
                         val selected = filter == uiState.selectedStatusFilter
+                        val filterLabel = when (filter) {
+                            BookingStatusFilter.UPCOMING -> s.filterActive
+                            BookingStatusFilter.PAST -> s.filterPast
+                            BookingStatusFilter.CANCELED -> s.filterCanceled
+                        }
                         Surface(
                             onClick = { onSelectStatusFilter(filter) },
                             shape = RoundedCornerShape(10.dp),
@@ -245,7 +259,7 @@ fun MyTripsScreen(
                                     )
                                 }
                                 Text(
-                                    text = filter.label,
+                                    text = filterLabel,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (selected) {
                                         MaterialTheme.colorScheme.onSecondaryContainer
@@ -291,7 +305,7 @@ fun MyTripsScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Saved Yatra Plans (${uiState.trips.size})",
+                            text = "${tr("Saved Yatra Plans")} (${uiState.trips.size})",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
@@ -502,7 +516,7 @@ private fun ReplicatedBookingCard(
                             modifier = Modifier.heightIn(min = 34.dp)
                         ) {
                             Text(
-                                text = "Cancel Ticket",
+                                text = tr("Cancel Ticket"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = VermilionCrimson,
                                 fontWeight = FontWeight.Bold
@@ -562,7 +576,7 @@ private fun ReplicatedBookingCard(
                             .heightIn(min = 40.dp)
                     ) {
                         Text(
-                            text = if (isPendingPay) "Pay ₹${booking.amountInr}" else "View Ticket",
+                            text = if (isPendingPay) "${tr("Pay Now")} ₹${booking.amountInr}" else tr("View Ticket"),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.AppLanguage
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.ApricotCircleTint
@@ -133,6 +134,7 @@ fun WelcomeSplashScreen(
     onLanguageSelected: (AppLanguage) -> Unit,
     onContinue: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     val pagerState = rememberPagerState(pageCount = { OnboardingSlides.size })
     val scope = rememberCoroutineScope()
     val isLastSlide = pagerState.currentPage == OnboardingSlides.lastIndex
@@ -174,13 +176,13 @@ fun WelcomeSplashScreen(
                 }
                 Column {
                     Text(
-                        text = "Pilgrim",
+                        text = s.appName,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Starting Guide · ${pagerState.currentPage + 1} of ${OnboardingSlides.size}",
+                        text = "${pagerState.currentPage + 1} / ${OnboardingSlides.size}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -190,7 +192,7 @@ fun WelcomeSplashScreen(
             if (!isLastSlide) {
                 TextButton(onClick = onContinue) {
                     Text(
-                        text = "Skip",
+                        text = s.skipLabel,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.secondary
@@ -320,7 +322,7 @@ fun WelcomeSplashScreen(
                         if (page == OnboardingSlides.lastIndex) {
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "PREFERRED LANGUAGE",
+                                text = s.preferredLanguageLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary
@@ -409,7 +411,7 @@ fun WelcomeSplashScreen(
                     .heightIn(min = 54.dp)
             ) {
                 Text(
-                    text = if (isLastSlide) "Get Started · Sign In →" else "Next Slide →",
+                    text = if (isLastSlide) "${s.getStarted} →" else "${s.nextLabel} →",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )

@@ -1,5 +1,11 @@
+import sys
+from pathlib import Path
+
 import cv2
 from ultralytics import YOLO
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "python"))
+from stream_capture import open_resilient_capture  # noqa: E402
 
 # 1. Load YOLO model (use "yolo26n.pt" for fast CPU/laptop speed, or "yolo26s.pt" for higher accuracy)
 model = YOLO("yolo26n.pt")
@@ -7,11 +13,9 @@ model = YOLO("yolo26n.pt")
 # 2. Replace with your DroidCam URL (or 0 / "test_video.mp4" to test without DroidCam)
 DROIDCAM_URL = "http://192.168.1.16:4747/video"
 
-cap = cv2.VideoCapture(DROIDCAM_URL)
-cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-
-if not cap.isOpened():
-    raise RuntimeError(f"Could not open video stream: {DROIDCAM_URL}")
+cap, _is_file, _err = open_resilient_capture(DROIDCAM_URL, timeout_sec=5.0)
+if cap is None or not cap.isOpened():
+    raise RuntimeError(f"Could not open video stream ({DROIDCAM_URL}): {_err}")
 
 # Two-line threshold band (top = outside, bottom = inside)
 OUTER_Y = 140

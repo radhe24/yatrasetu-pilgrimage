@@ -38,7 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yatrasetu.app.domain.model.BookingRecord
 import com.yatrasetu.app.domain.model.ServiceType
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.AzureTeal
 import com.yatrasetu.app.ui.theme.AzureTint
@@ -140,7 +142,7 @@ fun RapidoActiveTicketCard(
                                     .background(stageFg)
                             )
                             Text(
-                                text = booking.stageDisplayLabel,
+                                text = tr(booking.stageDisplayLabel),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = stageFg,
@@ -246,7 +248,7 @@ fun RapidoActiveTicketCard(
                                 .heightIn(min = 42.dp)
                         ) {
                             Text(
-                                text = nextLabel,
+                                text = tr(nextLabel),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = stageFg,
@@ -274,7 +276,7 @@ fun RapidoActiveTicketCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = if (booking.amountInr > 0) " Pass · ₹${booking.amountInr}" else " View Pass",
+                            text = if (booking.amountInr > 0) " ${tr("Pass")} · ₹${booking.amountInr}" else " ${tr("View Pass")}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1

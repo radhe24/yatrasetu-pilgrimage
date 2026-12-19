@@ -210,6 +210,7 @@ data class UserProfile(
     val emergencyContact: String = "",
     val homeStation: String = "Visakhapatnam (VSKP)",
     val language: String = "en",
+    val role: String = "PILGRIM", // PILGRIM | TEMPLE_ADMIN | SECURITY_STAFF
     val coTravelers: List<CoTraveler> = emptyList()
 )
 
@@ -440,6 +441,20 @@ data class CrowdAlertItem(
     val severity: String = "Info", // Critical | Warning | Info
     val message: String = "",
     val timestamp: Long = System.currentTimeMillis()
+)
+
+// 14. help_requests/{requestId} (synced to temple security_alerts for CCTV Admin Console)
+data class HelpRequestRecord(
+    val requestId: String = "",
+    val uid: String = "",
+    val userName: String = "",
+    val templeId: String = "",
+    val templeName: String = "",
+    val category: String = "Medical / Ambulance",
+    val locationNote: String = "",
+    val description: String = "",
+    val status: String = "Active", // Active | Acknowledged | Resolved
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 // Exact AWS Lambda API Contract

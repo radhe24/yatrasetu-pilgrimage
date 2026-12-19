@@ -645,7 +645,9 @@ fun YatraMainShell(
                     onSortChange = communityViewModel::onSortChange,
                     onCreatePost = communityViewModel::createPost,
                     onToggleLike = communityViewModel::toggleLike,
-                    onAddComment = communityViewModel::addComment
+                    onAddComment = communityViewModel::addComment,
+                    onSubmitHelpRequest = communityViewModel::submitHelpRequest,
+                    onClearHelpStatus = communityViewModel::clearHelpStatusMessage
                 )
             }
 

@@ -7,8 +7,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.yatrasetu.app.domain.model.AppLanguage
+import com.yatrasetu.app.ui.i18n.LocalAppLanguage
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
+import com.yatrasetu.app.ui.i18n.stringsFor
 
 val LocalIsDarkTheme = compositionLocalOf { false }
+val LocalIsLargeText = compositionLocalOf { false }
 
 private val SacredLightScheme = lightColorScheme(
     primary = SacredSaffron,
@@ -80,11 +85,18 @@ private val SacredDarkScheme = darkColorScheme(
 fun YatraSetuTheme(
     darkTheme: Boolean = false,
     largeText: Boolean = false,
+    language: AppLanguage = AppLanguage.ENGLISH,
     content: @Composable () -> Unit
 ) {
     val scheme = if (darkTheme) SacredDarkScheme else SacredLightScheme
-    val typography = buildYatraTypography(if (largeText) 1.14f else 1f)
-    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+    val typography = buildYatraTypography(if (largeText) 1.20f else 1f)
+    val appStrings = stringsFor(language)
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides darkTheme,
+        LocalIsLargeText provides largeText,
+        LocalAppLanguage provides language,
+        LocalAppStrings provides appStrings
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = typography,

@@ -37,17 +37,19 @@ class MainActivity : ComponentActivity() {
             val hasCompletedOnboarding by appContainer.preferencesManager.hasCompletedOnboarding
                 .collectAsStateWithLifecycle(initialValue = null)
 
+            val authViewModel: AuthViewModel = viewModel(
+                factory = AuthViewModel.Factory(appContainer.authRepository)
+            )
+            val session by authViewModel.userSession.collectAsStateWithLifecycle()
+            val language by authViewModel.selectedLanguage.collectAsStateWithLifecycle()
+            val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
+            val appScope = rememberCoroutineScope()
+
             YatraSetuTheme(
                 darkTheme = uiSettings.darkModeEnabled,
-                largeText = uiSettings.accessibilityLargeText
+                largeText = uiSettings.accessibilityLargeText,
+                language = language
             ) {
-                val authViewModel: AuthViewModel = viewModel(
-                    factory = AuthViewModel.Factory(appContainer.authRepository)
-                )
-                val session by authViewModel.userSession.collectAsStateWithLifecycle()
-                val language by authViewModel.selectedLanguage.collectAsStateWithLifecycle()
-                val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
-                val appScope = rememberCoroutineScope()
 
                 when {
                     session == null || hasCompletedOnboarding == null -> {

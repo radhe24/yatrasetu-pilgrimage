@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.CrimsonTint
@@ -260,7 +261,7 @@ fun AiYatraWizardScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Plan Your Yatra",
+                    text = tr("Plan Your Yatra"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -287,14 +288,14 @@ fun AiYatraWizardScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "1. Origin City & Start Date",
+                        text = tr("1. Origin City & Start Date"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     OutlinedTextField(
                         value = input.originCity,
                         onValueChange = onOriginCitySelected,
-                        label = { Text("Starting city") },
+                        label = { Text(tr("Starting city")) },
                         placeholder = { Text("e.g., Visakhapatnam, Hyderabad") },
                         leadingIcon = {
                             PilgrimIcon(
@@ -369,7 +370,7 @@ fun AiYatraWizardScreen(
                                 )
                                 Column {
                                     Text(
-                                        text = "Start Date (Calendar)",
+                                        text = tr("Start Date (Calendar)"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -386,7 +387,7 @@ fun AiYatraWizardScreen(
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
-                                    text = "Calendar",
+                                    text = tr("Calendar"),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -631,13 +632,13 @@ fun AiYatraWizardScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "3. Days & Daily Temple Pace",
+                        text = tr("3. Days & Daily Temple Pace"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
 
                     CountStepperRow(
-                        label = "Number of Days",
+                        label = tr("Number of Days"),
                         subtitle = "Total trip duration (1–14 days)",
                         value = input.totalDays,
                         minValue = 1,
@@ -648,7 +649,7 @@ fun AiYatraWizardScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                     CountStepperRow(
-                        label = "Temples per Day",
+                        label = tr("Temples per Day"),
                         subtitle = "Max shrines scheduled each day (1–5)",
                         value = input.templesPerDay,
                         minValue = 1,
@@ -699,13 +700,13 @@ fun AiYatraWizardScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "4. Members, Gender & Ages",
+                        text = tr("4. Members, Gender & Ages"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
 
                     CountStepperRow(
-                        label = "Total Members",
+                        label = tr("Total Members"),
                         subtitle = "${input.adults} adults · ${input.childrenCount} children · ${input.seniorsCount} seniors (60+)",
                         value = input.totalMembers,
                         minValue = 1,
@@ -1049,7 +1050,7 @@ fun AiYatraWizardScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Plan Trip with AWS API",
+                            text = tr("Plan Trip with AWS API"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )

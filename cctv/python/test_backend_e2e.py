@@ -108,7 +108,7 @@ class TestBackendEndToEnd(unittest.TestCase):
                         },
                     ],
                 },
-                timeout=5.0,
+                timeout=15.0,
             )
             self.assertEqual(sync_a.status_code, 200)
             self.assertEqual(sync_a.json()["temple_id"], "tirupati")

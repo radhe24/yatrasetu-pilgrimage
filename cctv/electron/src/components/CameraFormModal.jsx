@@ -33,8 +33,8 @@ export default function CameraFormModal({
     } else {
       setForm({
         ...DEFAULT_CAMERA_FORM,
-        line_config: { ...DEFAULT_CAMERA_FORM.line_config },
-        roi_config: { ...DEFAULT_CAMERA_FORM.roi_config }
+        line_config: { ...(DEFAULT_CAMERA_FORM.line_config || DEFAULT_CAMERA_FORM.lineConfig) },
+        roi_config: { ...(DEFAULT_CAMERA_FORM.roi_config || DEFAULT_CAMERA_FORM.roiConfig) }
       });
       setSnapshotUrl(null);
     }
@@ -73,7 +73,14 @@ export default function CameraFormModal({
         body: JSON.stringify({ source: form.source.trim() })
       });
       if (!res.ok) {
-        setError("Could not capture preview frame from that source. You can still save and configure lines.");
+        let detail = "Could not capture preview frame from that source. You can still save and configure lines.";
+        try {
+          const errBody = await res.json();
+          if (errBody?.detail) detail = errBody.detail;
+        } catch {
+          // ignore
+        }
+        setError(detail);
         return;
       }
       const blob = await res.blob();
@@ -128,8 +135,9 @@ export default function CameraFormModal({
 
   if (!isOpen) return null;
 
+  const safeLineConfig = form.line_config || DEFAULT_CAMERA_FORM.lineConfig;
   const isLineDuty = form.duty !== "count_present";
-  const isHoriz = form.line_config.orientation === "horizontal";
+  const isHoriz = safeLineConfig.orientation === "horizontal";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
@@ -192,7 +200,8 @@ export default function CameraFormModal({
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {[
                   { label: "Webcam 0", val: "0" },
-                  { label: "DroidCam HTTP", val: "http://192.168.1.16:4747/video" },
+                  { label: "DroidCam Wi-Fi", val: "http://192.168.1.16:4747/video" },
+                  { label: "DroidCam USB (ADB 4747)", val: "http://127.0.0.1:4747/video" },
                   { label: "RTSP Template", val: "rtsp://admin:password@192.168.1.50:554/stream1" }
                 ].map((chip) => (
                   <button

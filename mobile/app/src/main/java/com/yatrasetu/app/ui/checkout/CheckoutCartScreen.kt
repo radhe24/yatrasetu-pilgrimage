@@ -71,6 +71,7 @@ import com.yatrasetu.app.ui.components.copyNumberToClipboard
 import com.yatrasetu.app.ui.components.discoverInstalledUpiApps
 import com.yatrasetu.app.ui.components.isPackageLaunchable
 import com.yatrasetu.app.ui.components.parseUpiActivityResult
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimAssetImage
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
@@ -185,9 +186,9 @@ fun CheckoutCartScreen(
                             } else {
                                 Text(
                                     text = when {
-                                        uiState.step == CheckoutStep.CART_REVIEW -> "Next: Travellers →"
-                                        uiState.grandTotalInr <= 0 -> "Confirm Free Pass"
-                                        else -> "Pay ₹${uiState.grandTotalInr} →"
+                                        uiState.step == CheckoutStep.CART_REVIEW -> "${tr("Next: Travellers")} →"
+                                        uiState.grandTotalInr <= 0 -> tr("Confirm Free Pass")
+                                        else -> "${tr("Pay")} ₹${uiState.grandTotalInr} →"
                                     },
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -245,10 +246,10 @@ fun CheckoutCartScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = when (uiState.step) {
-                                    CheckoutStep.CART_REVIEW -> "Your Basket (${uiState.activeCheckoutItems.size})"
-                                    CheckoutStep.DETAILS -> "Travellers & Contact"
-                                    CheckoutStep.PAYMENT_TIMER -> "UPI Checkout"
-                                    CheckoutStep.CONFIRMATION -> "Booking Confirmed"
+                                    CheckoutStep.CART_REVIEW -> "${tr("Your Basket")} (${uiState.activeCheckoutItems.size})"
+                                    CheckoutStep.DETAILS -> tr("Travellers & Contact")
+                                    CheckoutStep.PAYMENT_TIMER -> tr("UPI Checkout")
+                                    CheckoutStep.CONFIRMATION -> tr("Booking Confirmed")
                                 },
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
@@ -258,10 +259,10 @@ fun CheckoutCartScreen(
                             )
                             Text(
                                 text = when (uiState.step) {
-                                    CheckoutStep.CART_REVIEW -> "Review your bookings, edit details, or continue"
-                                    CheckoutStep.DETAILS -> "Enter names for e-tickets & boarding passes"
-                                    CheckoutStep.PAYMENT_TIMER -> "Pay securely to +91 9381254685"
-                                    CheckoutStep.CONFIRMATION -> "All tickets unlocked and synced"
+                                    CheckoutStep.CART_REVIEW -> tr("Review your bookings, edit details, or continue")
+                                    CheckoutStep.DETAILS -> tr("Enter names for e-tickets & boarding passes")
+                                    CheckoutStep.PAYMENT_TIMER -> "${tr("Pay securely to")} +91 9381254685"
+                                    CheckoutStep.CONFIRMATION -> tr("All tickets unlocked and synced")
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

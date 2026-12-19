@@ -22,6 +22,7 @@ data class UserSession(
     val photoUrl: String = "",
     val phoneNumber: String = "",
     val homeStation: String = "Visakhapatnam (VSKP)",
+    val role: String = "PILGRIM",
     val isSignedIn: Boolean = false,
     val isDemo: Boolean = false
 )
@@ -207,6 +208,7 @@ class AuthRepository(
                         emergencyContact = snapshot.getString("emergencyContact") ?: "",
                         homeStation = snapshot.getString("homeStation") ?: "Visakhapatnam (VSKP)",
                         language = snapshot.getString("language") ?: "en",
+                        role = snapshot.getString("role") ?: "PILGRIM",
                         coTravelers = travelers
                     )
                 )
@@ -310,6 +312,7 @@ class AuthRepository(
                     "emergencyContact" to "",
                     "homeStation" to homeStation,
                     "language" to "en",
+                    "role" to "PILGRIM",
                     "coTravelers" to defaultCoTravelers.map {
                         mapOf("name" to it.name, "age" to it.age, "isSenior" to it.isSenior)
                     }

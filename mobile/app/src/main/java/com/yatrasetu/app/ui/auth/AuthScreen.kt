@@ -47,7 +47,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
 import com.yatrasetu.app.ui.icons.PilgrimIcon
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.ApricotCircleTint
 import com.yatrasetu.app.ui.theme.CrimsonTint
@@ -81,6 +83,7 @@ fun AuthScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
     val scrollState = rememberScrollState()
 
     LaunchedEffect(uiState.errorMessage) {
@@ -160,18 +163,14 @@ fun AuthScreen(
                 }
 
                 Text(
-                    text = "Pilgrim",
+                    text = s.appName,
                     style = MaterialTheme.typography.displayMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
                 Text(
-                    text = if (uiState.isSignUpMode) {
-                        "Create your travel & darshan account"
-                    } else {
-                        "Sign in to continue your sacred & everyday journeys"
-                    },
+                    text = if (uiState.isSignUpMode) s.signUpTitle else s.signInTitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -212,7 +211,7 @@ fun AuthScreen(
                         modifier = Modifier.padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        listOf(false to "Sign In", true to "Create Account").forEach { (isSignUp, label) ->
+                        listOf(false to s.signInButton, true to s.createAccountButton).forEach { (isSignUp, label) ->
                             val selected = uiState.isSignUpMode == isSignUp
                             Surface(
                                 onClick = { onToggleMode(isSignUp) },
@@ -261,7 +260,7 @@ fun AuthScreen(
                             OutlinedTextField(
                                 value = uiState.fullName,
                                 onValueChange = onFullNameChange,
-                                label = { Text("Full Name") },
+                                label = { Text(s.fullNameLabel) },
                                 leadingIcon = {
                                     PilgrimIcon(
                                         PilgrimIcons.PilgrimProfile,
@@ -279,7 +278,7 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = uiState.email,
                             onValueChange = onEmailChange,
-                            label = { Text("Email Address") },
+                            label = { Text(s.emailLabel) },
                             leadingIcon = {
                                 PilgrimIcon(
                                     PilgrimIcons.MailScroll,
@@ -297,7 +296,7 @@ fun AuthScreen(
                         OutlinedTextField(
                             value = uiState.password,
                             onValueChange = onPasswordChange,
-                            label = { Text("Password") },
+                            label = { Text(s.passwordLabel) },
                             leadingIcon = {
                                 PilgrimIcon(
                                     PilgrimIcons.SacredLock,
@@ -316,7 +315,7 @@ fun AuthScreen(
                         if (uiState.isSignUpMode) {
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Home Hub",
+                                text = s.homeCityLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -370,7 +369,7 @@ fun AuthScreen(
                         )
                     } else {
                         Text(
-                            text = if (uiState.isSignUpMode) "Create Account" else "Sign In",
+                            text = if (uiState.isSignUpMode) s.createAccountButton else s.signInButton,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -418,7 +417,7 @@ fun AuthScreen(
                         GoogleLogoMark(modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.size(12.dp))
                         Text(
-                            text = "Continue with Google",
+                            text = s.continueWithGoogle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface

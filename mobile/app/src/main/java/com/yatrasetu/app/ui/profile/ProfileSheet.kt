@@ -70,6 +70,8 @@ import com.yatrasetu.app.domain.model.TripRecord
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
 import com.yatrasetu.app.ui.components.UpiRedirectSection
 import com.yatrasetu.app.ui.components.YatraImageLoader
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.AmberTint
@@ -121,6 +123,7 @@ fun ProfileSheet(
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
+    val s = LocalAppStrings.current
     var activeDialog by remember { mutableStateOf<ProfileDialogType?>(null) }
     val displayName = uiState.userProfile.name.takeIf { it.isNotBlank() && it != "Pilgrim" }
         ?: userSession.name.ifBlank { "Pilgrim Devotee" }
@@ -347,24 +350,24 @@ fun ProfileSheet(
 
         // 2. App Settings Card
         item {
-            ProfileSectionCard(title = "App Settings") {
+            ProfileSectionCard(title = tr("App Settings")) {
                 ProfileSwitchRow(
                     icon = PilgrimIcons.TempleBell,
-                    label = "Notification Preferences",
+                    label = s.notificationsTitle,
                     checked = uiState.uiSettings.notificationsEnabled,
                     onCheckedChange = onSetNotifications
                 )
                 ProfileDivider()
                 ProfileSwitchRow(
                     icon = PilgrimIcons.DiyaMoonDarkMode,
-                    label = "Dark Mode",
+                    label = s.darkModeTitle,
                     checked = uiState.uiSettings.darkModeEnabled,
                     onCheckedChange = onSetDarkMode
                 )
                 ProfileDivider()
                 ProfileSwitchRow(
                     icon = PilgrimIcons.SeniorAccessibility,
-                    label = "Accessibility",
+                    label = s.elderlyModeTitle,
                     checked = uiState.uiSettings.accessibilityLargeText,
                     onCheckedChange = onSetAccessibility
                 )
@@ -373,22 +376,22 @@ fun ProfileSheet(
 
         // 3. Account Card
         item {
-            ProfileSectionCard(title = "Account") {
+            ProfileSectionCard(title = tr("Account")) {
                 ProfileNavRow(
                     icon = PilgrimIcons.PilgrimProfile,
-                    label = "Manage Personal Info",
+                    label = tr("Manage Personal Info"),
                     onClick = { activeDialog = ProfileDialogType.PERSONAL_INFO }
                 )
                 ProfileDivider()
                 ProfileNavRow(
                     icon = PilgrimIcons.VerifiedSeal,
-                    label = "Verified Documents",
+                    label = tr("Verified Documents"),
                     onClick = { activeDialog = ProfileDialogType.VERIFIED_DOCS }
                 )
                 ProfileDivider()
                 ProfileNavRow(
                     icon = PilgrimIcons.GlobeLanguage,
-                    label = "Language (${uiState.language.nativeLabel})",
+                    label = "${s.languageSettingTitle} (${uiState.language.nativeLabel})",
                     onClick = { activeDialog = ProfileDialogType.LANGUAGE }
                 )
             }
@@ -396,39 +399,69 @@ fun ProfileSheet(
 
         // 4. Data & Payments Card
         item {
-            ProfileSectionCard(title = "Data & Payments") {
+            ProfileSectionCard(title = tr("Data & Payments")) {
                 ProfileNavRow(
                     icon = PilgrimIcons.HeartDiya,
-                    label = "Saved Trips & Favorites",
+                    label = tr("Saved Trips & Favorites"),
                     onClick = { activeDialog = ProfileDialogType.SAVED_TRIPS }
                 )
                 ProfileDivider()
                 ProfileNavRow(
                     icon = PilgrimIcons.UpiWallet,
-                    label = "Payment Methods",
+                    label = tr("Payment Methods"),
                     onClick = { activeDialog = ProfileDialogType.PAYMENTS }
                 )
                 ProfileDivider()
                 ProfileNavRow(
                     icon = PilgrimIcons.CloudDataExport,
-                    label = "Export or Delete Data",
+                    label = tr("Export or Delete Data"),
                     onClick = { activeDialog = ProfileDialogType.CLOUD_DATA }
                 )
             }
         }
 
-        // 5. Support Card
+        // 5. Support & Role-Based Privacy Protection Card (R4)
         item {
-            ProfileSectionCard(title = "Support") {
+            ProfileSectionCard(title = s.privacyNoticeTitle) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val isAdmin = uiState.userProfile.role.equals("TEMPLE_ADMIN", ignoreCase = true) ||
+                        uiState.userProfile.role.equals("SECURITY_STAFF", ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = JadeTint
+                    ) {
+                        Text(
+                            text = if (isAdmin) s.roleAdminLabel else s.rolePilgrimLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = SacredForestJade,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                    Text(
+                        text = s.privacyNoticeBody,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // 6. Support Card
+        item {
+            ProfileSectionCard(title = tr("Support")) {
                 ProfileNavRow(
                     icon = PilgrimIcons.FaqHelp,
-                    label = "FAQs & Help Center",
+                    label = tr("FAQs & Help Center"),
                     onClick = { activeDialog = ProfileDialogType.FAQS }
                 )
                 ProfileDivider()
                 ProfileNavRow(
                     icon = PilgrimIcons.FeedbackScroll,
-                    label = "Send Feedback",
+                    label = tr("Send Feedback"),
                     onClick = { activeDialog = ProfileDialogType.FEEDBACK }
                 )
             }
@@ -453,7 +486,7 @@ fun ProfileSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Logout",
+                    text = s.signOutLabel,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -841,7 +874,7 @@ private fun LanguagePickerDialog(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Choose Language", style = MaterialTheme.typography.headlineMedium)
+                Text(LocalAppStrings.current.chooseLanguageTitle, style = MaterialTheme.typography.headlineMedium)
                 AppLanguage.entries.forEach { lang ->
                     val selected = lang == currentLanguage
                     Surface(

@@ -45,12 +45,18 @@ service cloud.firestore {
         allow delete: if true;
       }
 
-      // 4. Per-temple live crowd telemetry (crowd_telemetry/live_status)
+      // 4. Per-temple live crowd telemetry (crowd_telemetry/live_status) - strictly anonymous (no PII/faces)
       match /crowd_telemetry/{docId} {
         allow read: if true;
         allow create, update: if isNonNegNumber(request.resource.data.totalEntries)
           && isNonNegNumber(request.resource.data.totalExits)
-          && isNonNegNumber(request.resource.data.currentlyInside);
+          && isNonNegNumber(request.resource.data.currentlyInside)
+          && !('visitorName' in request.resource.data)
+          && !('visitorUid' in request.resource.data)
+          && !('faceEncoding' in request.resource.data)
+          && !('phone' in request.resource.data)
+          && !('email' in request.resource.data)
+          && !('imageUrl' in request.resource.data);
         allow delete: if false;
       }
 
@@ -78,8 +84,37 @@ service cloud.firestore {
     match /stays/{docId} { allow read, write: if true; }
     match /guides/{docId} { allow read, write: if true; }
     match /config/{docId} { allow read, write: if true; }
-    match /live_crowd/{docId} { allow read, write: if true; }
-    match /users/{docId} { allow read, write: if true; }
+
+    // Anonymous aggregate crowd estimates (no PII / face encodings)
+    match /live_crowd/{docId} {
+      allow read: if true;
+      allow create, update: if !('visitorName' in request.resource.data)
+        && !('visitorUid' in request.resource.data)
+        && !('faceEncoding' in request.resource.data)
+        && !('phone' in request.resource.data)
+        && !('email' in request.resource.data)
+        && !('imageUrl' in request.resource.data);
+      allow delete: if false;
+    }
+
+    // Role-based user profiles (PILGRIM | TEMPLE_ADMIN | SECURITY_STAFF)
+    match /users/{docId} {
+      allow read: if true;
+      allow create, update: if isNonEmptyString(request.resource.data.uid)
+        && (!('role' in request.resource.data)
+            || request.resource.data.role in ['PILGRIM', 'TEMPLE_ADMIN', 'SECURITY_STAFF']);
+      allow delete: if false;
+    }
+
+    // Pilgrim help requests synced with temple security console
+    match /help_requests/{reqId} {
+      allow read: if true;
+      allow create, update: if isNonEmptyString(request.resource.data.uid)
+        && isNonEmptyString(request.resource.data.category)
+        && request.resource.data.status in ['Active', 'Acknowledged', 'Resolved'];
+      allow delete: if false;
+    }
+
     match /bookings/{docId} { allow read, write: if true; }
     match /cart_items/{docId} { allow read, write: if true; }
     match /payments/{docId} { allow read, write: if true; }

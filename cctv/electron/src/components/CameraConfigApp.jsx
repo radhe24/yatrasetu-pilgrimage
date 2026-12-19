@@ -30,6 +30,8 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
   const [models, setModels] = useState([]);
   const [openvinoAvail, setOpenvinoAvail] = useState(false);
   const [exportingOv, setExportingOv] = useState(false);
+  const [scannedSources, setScannedSources] = useState([]);
+  const [scanningSources, setScanningSources] = useState(false);
 
   useEffect(() => {
     window.templeAPI?.getBackendConfig?.().then((cfg) => {
@@ -139,7 +141,14 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
         body: JSON.stringify({ source: form.source.trim() })
       });
       if (!res.ok) {
-        setErrorMsg("Could not grab frame from source. Check URL/index or save directly.");
+        let detail = "Could not grab frame from source. Check URL/index or save directly.";
+        try {
+          const errBody = await res.json();
+          if (errBody?.detail) detail = errBody.detail;
+        } catch {
+          // ignore non-json error
+        }
+        setErrorMsg(detail);
         return;
       }
       const blob = await res.blob();
@@ -151,6 +160,30 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
       setErrorMsg(`Preview error: ${err.message}`);
     } finally {
       setLoadingSnap(false);
+    }
+  };
+
+  const handleScanCameras = async () => {
+    setScanningSources(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const res = await fetch(`${httpUrl}/api/cameras/scan-sources`);
+      if (!res.ok) throw new Error("Scan failed");
+      const data = await res.json();
+      const list = data?.sources || [];
+      setScannedSources(list);
+      if (list.length > 0) {
+        setStatusMsg(`Detected ${list.length} active camera source(s). Click any chip below to select it.`);
+      } else {
+        setErrorMsg(
+          "No active local webcams or USB DroidCam (127.0.0.1:4747) detected. For Wi-Fi DroidCam, enter http://<phone-ip>:4747/video."
+        );
+      }
+    } catch (err) {
+      setErrorMsg(`Camera scan error: ${err.message}`);
+    } finally {
+      setScanningSources(false);
     }
   };
 
@@ -496,14 +529,22 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
               <label className="block text-xs font-bold text-slate-700">
                 Stream URL / Source (DroidCam HTTP, RTSP, local .mp4, or webcam index)
               </label>
-              <div className="mt-1 flex gap-2">
+              <div className="mt-1 flex flex-wrap gap-2">
                 <input
                   type="text"
                   value={form.source}
                   onChange={(e) => setForm({ ...form, source: e.target.value })}
-                  placeholder="http://192.168.1.16:4747/video"
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 font-mono text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  placeholder="http://192.168.1.16:4747/video or http://127.0.0.1:4747/video or 0"
+                  className="flex-1 min-w-[220px] rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 font-mono text-xs text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={handleScanCameras}
+                  disabled={scanningSources}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+                >
+                  {scanningSources ? "Scanning..." : "Scan Cameras / DroidCam"}
+                </button>
                 <button
                   type="button"
                   onClick={handleBrowseVideo}
@@ -515,7 +556,8 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {[
                   { label: "Webcam 0", val: "0" },
-                  { label: "DroidCam HTTP", val: "http://192.168.1.16:4747/video" },
+                  { label: "DroidCam Wi-Fi", val: "http://192.168.1.16:4747/video" },
+                  { label: "DroidCam USB (ADB 4747)", val: "http://127.0.0.1:4747/video" },
                   { label: "RTSP", val: "rtsp://admin:password@192.168.1.50:554/stream1" }
                 ].map((c) => (
                   <button
@@ -525,6 +567,16 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
                     className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700"
                   >
                     {c.label}
+                  </button>
+                ))}
+                {scannedSources.map((srcItem) => (
+                  <button
+                    key={srcItem.source}
+                    type="button"
+                    onClick={() => setForm({ ...form, source: srcItem.source })}
+                    className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100"
+                  >
+                    {srcItem.label}
                   </button>
                 ))}
               </div>

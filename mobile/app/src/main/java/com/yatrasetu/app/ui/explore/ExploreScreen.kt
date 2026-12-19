@@ -65,6 +65,8 @@ import com.yatrasetu.app.domain.model.Temple
 import com.yatrasetu.app.ui.components.LiveCrowdPulseBadge
 import com.yatrasetu.app.ui.components.RapidoActiveTicketCard
 import com.yatrasetu.app.ui.components.TemplePhotoBanner
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.CrimsonTint
@@ -104,6 +106,7 @@ fun ExploreScreen(
     cartCount: Int = 0,
     onOpenCart: () -> Unit = {}
 ) {
+    val s = LocalAppStrings.current
     var showAlertsDialog by remember { mutableStateOf(false) }
     var showAllTemplesDialog by remember { mutableStateOf(false) }
     var showGuidesDialog by remember { mutableStateOf(false) }
@@ -158,30 +161,30 @@ fun ExploreScreen(
         )
     }
 
-    val quickActions = remember(onOpenService, onOpenAiPlanner) {
+    val quickActions = remember(onOpenService, onOpenAiPlanner, s) {
         listOf(
-            QuickActionItem("Darshan", PilgrimIcons.DarshanPassTicket) {
+            QuickActionItem(s.actDarshan, PilgrimIcons.DarshanPassTicket) {
                 onOpenService(ServiceType.DARSHAN)
             },
-            QuickActionItem("Hotels", PilgrimIcons.DharamshalaStay) {
+            QuickActionItem(s.actHotels, PilgrimIcons.DharamshalaStay) {
                 onOpenService(ServiceType.STAY)
             },
-            QuickActionItem("Trip Plan", PilgrimIcons.YatraScrollMap) {
+            QuickActionItem(s.actTripPlan, PilgrimIcons.YatraScrollMap) {
                 onOpenAiPlanner(emptyList())
             },
-            QuickActionItem("Rides", PilgrimIcons.YatraRathTaxi) {
+            QuickActionItem(s.actRides, PilgrimIcons.YatraRathTaxi) {
                 onOpenService(ServiceType.CAB)
             },
-            QuickActionItem("Trains", PilgrimIcons.PilgrimTrain) {
+            QuickActionItem(s.actTrains, PilgrimIcons.PilgrimTrain) {
                 onOpenService(ServiceType.TRAIN)
             },
-            QuickActionItem("Flights", PilgrimIcons.GarudaFlight) {
+            QuickActionItem(s.actFlights, PilgrimIcons.GarudaFlight) {
                 onOpenService(ServiceType.FLIGHT)
             },
-            QuickActionItem("Guides", PilgrimIcons.ShrineGuide) {
+            QuickActionItem(s.actGuides, PilgrimIcons.ShrineGuide) {
                 showGuidesDialog = true
             },
-            QuickActionItem("Buses", PilgrimIcons.PilgrimBus) {
+            QuickActionItem(s.actBuses, PilgrimIcons.PilgrimBus) {
                 onOpenService(ServiceType.BUS)
             }
         )
@@ -238,7 +241,7 @@ fun ExploreScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Pilgrim",
+                            text = s.appName,
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.Bold,
@@ -336,7 +339,7 @@ fun ExploreScreen(
                 onValueChange = onSearchQueryChange,
                 placeholder = {
                     Text(
-                        text = "Search temples, cities, hotels, cabs, trains...",
+                        text = s.searchPlaceholder,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -588,7 +591,7 @@ fun ExploreScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Featured Temple",
+                            text = s.featuredTemple,
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
                             color = PureWhite,
@@ -643,16 +646,16 @@ fun ExploreScreen(
                 ) {
                     Text(
                         text = if (uiState.searchQuery.isBlank()) {
-                            "Popular Temples"
+                            s.popularTemples
                         } else {
-                            "Matching Temples (${uiState.popularTemples.size})"
+                            "${tr("Popular Temples")} (${uiState.popularTemples.size})"
                         },
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "See All",
+                        text = s.seeAll,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.secondary,
                         fontWeight = FontWeight.SemiBold,

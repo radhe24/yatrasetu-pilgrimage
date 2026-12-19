@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.yatrasetu.app.data.repository.CatalogRepository
 import com.yatrasetu.app.data.repository.CommunityRepository
 import com.yatrasetu.app.domain.model.CommunityPost
+import com.yatrasetu.app.domain.model.HelpRequestRecord
 import com.yatrasetu.app.domain.model.LiveCrowd
 import com.yatrasetu.app.domain.model.Temple
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,11 +23,14 @@ enum class CommunitySort(val label: String) {
 
 data class CommunityUiState(
     val posts: List<CommunityPost> = emptyList(),
+    val helpRequests: List<HelpRequestRecord> = emptyList(),
     val temples: List<Temple> = emptyList(),
     val liveCrowdMap: Map<String, LiveCrowd> = emptyMap(),
     val searchQuery: String = "",
     val sortBy: CommunitySort = CommunitySort.NEWEST,
-    val isPosting: Boolean = false
+    val isPosting: Boolean = false,
+    val isSendingHelp: Boolean = false,
+    val helpStatusMessage: String? = null
 )
 
 class CommunityViewModel(
@@ -39,14 +43,22 @@ class CommunityViewModel(
     private val searchQuery = MutableStateFlow("")
     private val sortBy = MutableStateFlow(CommunitySort.NEWEST)
     private val isPosting = MutableStateFlow(false)
+    private val isSendingHelp = MutableStateFlow(false)
+    private val helpStatusMessage = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<CommunityUiState> = combine(
         communityRepository.posts,
+        communityRepository.observeUserHelpRequests(uid),
         catalogRepository.observeTemples(),
         catalogRepository.observeLiveCrowdMap(),
-        combine(searchQuery, sortBy) { q, s -> q to s },
-        isPosting
-    ) { posts, temples, crowdMap, (query, sort), posting ->
+        combine(
+            combine(searchQuery, sortBy) { q, s -> q to s },
+            combine(isPosting, isSendingHelp, helpStatusMessage) { p, h, msg -> Triple(p, h, msg) }
+        ) { a, b -> a to b }
+    ) { posts, helpReqs, temples, crowdMap, meta ->
+        val (filterPair, helpTriple) = meta
+        val (query, sort) = filterPair
+        val (posting, sendingHelp, helpMsg) = helpTriple
         val trimmed = query.trim()
         val filtered = posts.filter { post ->
             trimmed.isEmpty() ||
@@ -60,11 +72,14 @@ class CommunityViewModel(
         }
         CommunityUiState(
             posts = sorted,
+            helpRequests = helpReqs,
             temples = temples,
             liveCrowdMap = crowdMap,
             searchQuery = query,
             sortBy = sort,
-            isPosting = posting
+            isPosting = posting,
+            isSendingHelp = sendingHelp,
+            helpStatusMessage = helpMsg
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CommunityUiState())
 
@@ -101,6 +116,41 @@ class CommunityViewModel(
         viewModelScope.launch {
             communityRepository.addComment(post, userName, text)
         }
+    }
+
+    fun submitHelpRequest(
+        templeId: String,
+        templeName: String,
+        category: String,
+        locationNote: String,
+        description: String
+    ) {
+        if (isSendingHelp.value) return
+        viewModelScope.launch {
+            isSendingHelp.value = true
+            helpStatusMessage.value = null
+            communityRepository.submitHelpRequest(
+                uid = uid,
+                userName = userName,
+                templeId = templeId,
+                templeName = templeName,
+                category = category,
+                locationNote = locationNote,
+                description = description
+            ).fold(
+                onSuccess = { req ->
+                    helpStatusMessage.value = "Help request (${req.category}) sent to temple security desk."
+                },
+                onFailure = { err ->
+                    helpStatusMessage.value = err.localizedMessage ?: "Failed to send help request."
+                }
+            )
+            isSendingHelp.value = false
+        }
+    }
+
+    fun clearHelpStatusMessage() {
+        helpStatusMessage.value = null
     }
 
     class Factory(

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 
@@ -36,7 +37,7 @@ enum class TopLevelTab(
     val icon: ImageVector
 ) {
     HOME("explore", "Home", PilgrimIcons.MandirGopuram),
-    BOOKINGS("my_trips", "Trips", PilgrimIcons.DarshanPassTicket),
+    BOOKINGS("my_trips", "Bookings", PilgrimIcons.DarshanPassTicket),
     PLANNER("ai_yatra", "Planner", PilgrimIcons.DharmaCompass),
     COMMUNITY("community", "Community", PilgrimIcons.CommunitySangha),
     PROFILE("profile", "Profile", PilgrimIcons.PilgrimProfile)
@@ -48,6 +49,7 @@ fun FloatingPillBottomBar(
     onTabSelected: (TopLevelTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalAppStrings.current
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 6.dp,
@@ -66,6 +68,13 @@ fun FloatingPillBottomBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TopLevelTab.entries.forEach { tab ->
+                    val localizedLabel = when (tab) {
+                        TopLevelTab.HOME -> s.navHome
+                        TopLevelTab.BOOKINGS -> s.navBookings
+                        TopLevelTab.PLANNER -> s.navPlanner
+                        TopLevelTab.COMMUNITY -> s.navCommunity
+                        TopLevelTab.PROFILE -> s.navProfile
+                    }
                     val selected = currentRoute == tab.route
                     val tint by animateColorAsState(
                         targetValue = if (selected) {
@@ -96,7 +105,7 @@ fun FloatingPillBottomBar(
                         ) {
                             PilgrimIcon(
                                 imageVector = tab.icon,
-                                contentDescription = tab.label,
+                                contentDescription = localizedLabel,
                                 tint = tint,
                                 alpha = if (selected) 1f else 0.72f,
                                 modifier = Modifier
@@ -105,7 +114,7 @@ fun FloatingPillBottomBar(
                             )
                         }
                         Text(
-                            text = tab.label,
+                            text = localizedLabel,
                             fontSize = 10.sp,
                             softWrap = false,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,

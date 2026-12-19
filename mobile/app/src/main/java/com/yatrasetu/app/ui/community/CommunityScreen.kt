@@ -57,6 +57,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.yatrasetu.app.domain.model.CommunityPost
 import com.yatrasetu.app.domain.model.LiveCrowd
 import com.yatrasetu.app.domain.model.Temple
+import com.yatrasetu.app.ui.i18n.LocalAppStrings
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.icons.PilgrimIcon
 import com.yatrasetu.app.ui.icons.PilgrimIcons
 import com.yatrasetu.app.ui.theme.CrimsonTint
@@ -75,12 +77,16 @@ fun CommunityScreen(
     onSortChange: (CommunitySort) -> Unit,
     onCreatePost: (templeTag: String, content: String) -> Unit,
     onToggleLike: (CommunityPost) -> Unit,
-    onAddComment: (CommunityPost, String) -> Unit
+    onAddComment: (CommunityPost, String) -> Unit,
+    onSubmitHelpRequest: (templeId: String, templeName: String, category: String, locationNote: String, description: String) -> Unit = { _, _, _, _, _ -> },
+    onClearHelpStatus: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isDark = LocalIsDarkTheme.current
+    val strings = LocalAppStrings.current
 
     var showSosDialog by remember { mutableStateOf(false) }
+    var showHelpRequestDialog by remember { mutableStateOf(false) }
     var showAdvisoriesDialog by remember { mutableStateOf(false) }
     var showGuidelinesDialog by remember { mutableStateOf(false) }
     var showCreatePostDialog by remember { mutableStateOf(false) }
@@ -102,6 +108,18 @@ fun CommunityScreen(
                 )
             },
             onDismiss = { showSosDialog = false }
+        )
+    }
+
+    if (showHelpRequestDialog) {
+        HelpRequestDialog(
+            temples = uiState.temples,
+            isSending = uiState.isSendingHelp,
+            onDismiss = { showHelpRequestDialog = false },
+            onSubmit = { templeId, templeName, category, locationNote, description ->
+                onSubmitHelpRequest(templeId, templeName, category, locationNote, description)
+                showHelpRequestDialog = false
+            }
         )
     }
 
@@ -152,7 +170,7 @@ fun CommunityScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Community",
+                    text = strings.navCommunity,
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -205,13 +223,13 @@ fun CommunityScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Emergency SOS",
+                            text = strings.emergencySosLabel,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = VermilionCrimson
                         )
                         Text(
-                            text = "Quick dial & share live location",
+                            text = tr("Quick dial & share live location"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -222,6 +240,155 @@ fun CommunityScreen(
                         tint = VermilionCrimson,
                         modifier = Modifier.size(18.dp)
                     )
+                }
+            }
+        }
+
+        // 2b. Pilgrim Help Request Card (Synced to Temple Security Console)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    onClick = { showHelpRequestDialog = true },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                PilgrimIcon(
+                                    imageVector = PilgrimIcons.SafetyAdvisory,
+                                    contentDescription = strings.helpAndSosTitle,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.helpAndSosTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = strings.helpAndSosSubtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Text(
+                                text = strings.sendHelpRequest,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = PureWhite,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                uiState.helpStatusMessage?.let { statusMsg ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = SacredForestJade.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, SacredForestJade.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = tr(statusMsg),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = SacredForestJade,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onClearHelpStatus) {
+                                Text(tr("OK"))
+                            }
+                        }
+                    }
+                }
+
+                if (uiState.helpRequests.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = strings.myHelpRequests,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            uiState.helpRequests.take(3).forEach { req ->
+                                val statusColor = when (req.status) {
+                                    "Resolved" -> SacredForestJade
+                                    "Acknowledged" -> MarigoldAmber
+                                    else -> VermilionCrimson
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${tr(req.category)} · ${req.templeName}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (req.locationNote.isNotBlank()) {
+                                            Text(
+                                                text = req.locationNote,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = statusColor.copy(alpha = 0.14f)
+                                    ) {
+                                        Text(
+                                            text = tr(req.status),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = statusColor,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -237,7 +404,7 @@ fun CommunityScreen(
             ) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     Text(
-                        text = "Safety & Advisories",
+                        text = tr("Safety & Advisories"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -984,6 +1151,137 @@ private fun CommentsDialog(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text("Send")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HelpRequestDialog(
+    temples: List<Temple>,
+    isSending: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (templeId: String, templeName: String, category: String, locationNote: String, description: String) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val categories = listOf(
+        "Medical Aid",
+        "Wheelchair / Elderly",
+        "Lost Person / Item",
+        "Crowd Bottleneck",
+        "Security Emergency"
+    )
+    var selectedTempleIndex by remember { mutableStateOf(0) }
+    var selectedCategory by remember { mutableStateOf(categories.first()) }
+    var locationNote by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+
+    val selectedTemple = temples.getOrNull(selectedTempleIndex)
+    val templeId = selectedTemple?.id ?: "tirumala_tirupati"
+    val templeName = selectedTemple?.name ?: "Tirumala Sri Venkateswara Temple"
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 24.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = strings.helpAndSosTitle,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = strings.helpAndSosSubtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (temples.isNotEmpty()) {
+                    Text(
+                        text = tr("Select Temple"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(temples.size) { index ->
+                            val t = temples[index]
+                            FilterChip(
+                                selected = selectedTempleIndex == index,
+                                onClick = { selectedTempleIndex = index },
+                                label = { Text(t.name.substringBefore(" ")) }
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = tr("Assistance Type"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(categories) { category ->
+                        FilterChip(
+                            selected = selectedCategory == category,
+                            onClick = { selectedCategory = category },
+                            label = { Text(tr(category)) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = locationNote,
+                    onValueChange = { locationNote = it },
+                    label = { Text(tr("Gate / Queue / Mandapam Location")) },
+                    placeholder = { Text(tr("e.g., Queue Complex Gate 2")) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text(tr("Details (optional)")) },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(tr("Cancel"))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        enabled = !isSending,
+                        onClick = {
+                            onSubmit(
+                                templeId,
+                                templeName,
+                                selectedCategory,
+                                locationNote.ifBlank { "Main Pilgrim Corridor" },
+                                description
+                            )
+                        }
+                    ) {
+                        Text(strings.sendHelpRequest)
                     }
                 }
             }

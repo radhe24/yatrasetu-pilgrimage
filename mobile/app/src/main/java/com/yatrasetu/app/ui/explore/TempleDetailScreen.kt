@@ -57,6 +57,7 @@ import com.yatrasetu.app.ui.theme.CharcoalInk
 import com.yatrasetu.app.ui.theme.CrimsonTint
 import com.yatrasetu.app.ui.theme.JadeTint
 import com.yatrasetu.app.ui.theme.MarigoldAmber
+import com.yatrasetu.app.ui.i18n.tr
 import com.yatrasetu.app.ui.theme.PureAlabaster
 import com.yatrasetu.app.ui.theme.SacredForestJade
 import com.yatrasetu.app.ui.theme.VermilionCrimson
@@ -83,8 +84,8 @@ fun TempleDetailScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Temple details loading...", style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(onClick = onBack) { Text("Back to Explore") }
+                Text(tr("Temple details loading..."), style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(onClick = onBack) { Text(tr("Back to Explore")) }
             }
         }
         return
@@ -139,7 +140,7 @@ fun TempleDetailScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Add to Yatra", maxLines = 1, softWrap = false)
+                        Text(tr("Add to Yatra"), maxLines = 1, softWrap = false)
                     }
 
                     Button(
@@ -159,7 +160,7 @@ fun TempleDetailScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("Book Darshan", maxLines = 1, softWrap = false)
+                        Text(tr("Book Darshan"), maxLines = 1, softWrap = false)
                     }
                 }
             }

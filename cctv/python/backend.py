@@ -18,9 +18,10 @@ from fastapi import FastAPI, HTTPException, Response, WebSocket, WebSocketDiscon
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from camera_worker import CameraWorker, parse_video_source, resize_preserve_aspect
+from camera_worker import CameraWorker, resize_preserve_aspect
 from config_store import CameraConfig, ConfigStore, GlobalSettings
 from firebase_admin_bridge import FirebaseAdminBridge
+from stream_capture import open_resilient_capture, scan_available_sources
 from models_manager import (
     ensure_writable_openvino_env,
     export_openvino_model,
@@ -658,35 +659,23 @@ class CrowdBackendManager:
             src = worker.config.source
         if snap is not None:
             return snap
-        return probe_source_snapshot(src)
+        data, _err = probe_source_snapshot(src)
+        return data
 
 
-def probe_source_snapshot(source: str) -> bytes | None:
-    parsed, is_file = parse_video_source(source)
-    if (
-        isinstance(parsed, str)
-        and not parsed.lower().startswith(("http://", "https://", "rtsp://", "rtsps://"))
-        and not Path(parsed).exists()
-    ):
-        return None
-    cap = cv2.VideoCapture(parsed, cv2.CAP_DSHOW) if (isinstance(parsed, int) and os.name == "nt") else cv2.VideoCapture(parsed)
-    if not is_file:
-        for prop_name in ("CAP_PROP_OPEN_TIMEOUT_MSEC", "CAP_PROP_READ_TIMEOUT_MSEC"):
-            prop = getattr(cv2, prop_name, None)
-            if prop is not None:
-                try:
-                    cap.set(prop, 3000)
-                except Exception:
-                    pass
+def probe_source_snapshot(source: str) -> tuple[bytes | None, str | None]:
+    cap, _is_file, err = open_resilient_capture(source, timeout_sec=3.5)
+    if cap is None:
+        return None, err or "Could not connect to camera source"
     try:
         if not cap.isOpened():
-            return None
+            return None, err or "Camera stream failed to open"
         ok, frame = cap.read()
         if not ok or frame is None:
-            return None
+            return None, "Stream opened but returned no frames"
         resized = resize_preserve_aspect(frame)
         ok_jpg, buf = cv2.imencode(".jpg", resized, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
-        return buf.tobytes() if ok_jpg else None
+        return (buf.tobytes(), None) if ok_jpg else (None, "JPEG encode failed")
     finally:
         cap.release()
 
@@ -936,11 +925,17 @@ def camera_snapshot(cam_id: str) -> Response:
     return Response(content=data, media_type="image/jpeg")
 
 
+@app.get("/api/cameras/scan-sources")
+async def scan_camera_sources() -> dict[str, Any]:
+    sources = await asyncio.to_thread(scan_available_sources)
+    return {"sources": sources}
+
+
 @app.post("/api/cameras/probe-snapshot")
 def probe_snapshot(payload: ProbeSnapshotPayload) -> Response:
-    data = probe_source_snapshot(payload.source)
+    data, err = probe_source_snapshot(payload.source)
     if data is None:
-        raise HTTPException(status_code=404, detail="Could not capture snapshot from source")
+        raise HTTPException(status_code=404, detail=err or "Could not capture snapshot from source")
     return Response(content=data, media_type="image/jpeg")
 
 
