@@ -1,6 +1,7 @@
 # Pilgrim (YatraSetu) — Smart Pilgrimage, Crowd Intelligence & Temple Operations Ecosystem
 
 > **Submission Team Code:** `HWA26-3645`
+> **Public GitHub Repository:** https://github.com/radhe24/yatrasetu-pilgrimage (Tag: `phase2-final`)
 
 Pilgrim is an end-to-end smart pilgrimage and temple crowd management platform combining an **Android Mobile App** (Kotlin + Jetpack Compose), an **Edge-AI CCTV Crowd Analytics Engine** (Python + FastAPI + Ultralytics YOLO26n / OpenVINO + ByteTrack), a **Temple Admin Desktop Console** (Electron + React + Vite), **Cloud Firestore** real-time sync, and an **AWS Lambda AI Yatra Route Optimizer**.
 

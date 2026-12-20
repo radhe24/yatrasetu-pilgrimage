@@ -2,6 +2,8 @@
 
 > **Blind Evaluation Notice:** This file contains no team name, member names, or institution name.
 >
+> **Public GitHub Repository:** https://github.com/radhe24/yatrasetu-pilgrimage (Tag: `phase2-final`)
+>
 > **Phase-2 Architecture Upgrade (R1):** We intentionally evolved **R1** from Phase-1 ESP32 BLE beacons to **Zero-Hardware Edge-AI CCTV (YOLO26n + OpenVINO + ByteTrack) + Cloud Sync**, reusing existing temple CCTV cameras (`₹0` new gate hardware, 100% non-smartphone/elderly coverage, directional entry/exit counting at `15.9–16.3 FPS`, zero PII).
 
 | Req # | Requirement | Status | Key Code Files & Symbols | Automated Tests | Screenshot / Visual Evidence | Demo Video Timestamp |
