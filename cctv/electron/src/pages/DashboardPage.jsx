@@ -44,23 +44,22 @@ export default function DashboardPage({
     Math.max(currentlyInside, livePresent);
   const maxCapacity =
     temple?.maxCapacity ?? summary?.max_capacity ?? liveStatusDoc?.maxCapacity ?? 500;
-  const pct = Math.min(
-    100,
-    Math.round((effectiveOccupancy / Math.max(1, maxCapacity)) * 1000) / 10
-  );
-  const alertLevel =
-    summary?.alert_level ||
-    (pct >= 90 ? "critical" : pct >= 75 ? "warning" : "normal");
-  const alertLabel =
-    alertLevel === "critical" ? "CRITICAL" : alertLevel === "warning" ? "WARNING" : "NORMAL";
 
   const totalBooked = slots.reduce((acc, s) => acc + Number(s.bookedCount || 0), 0);
   const totalCheckedIn = slots.reduce((acc, s) => acc + Number(s.checkedInCount || 0), 0);
+  const totalSlotCapacity = slots.reduce((acc, s) => acc + Number(s.capacity || 0), 0);
+  const totalRemaining = Math.max(0, totalSlotCapacity - totalBooked);
   const activeTicketsInside = tickets.filter((t) => t.status === "Checked-In").length;
+  const activeBookedTickets = tickets.filter((t) => t.status !== "Cancelled").length;
 
-  const gateStats = summary?.gate_stats?.length
-    ? summary.gate_stats
-    : liveStatusDoc?.gateSnapshots || [];
+  const bookingPct = Math.min(
+    100,
+    Math.round((totalBooked / Math.max(1, totalSlotCapacity || maxCapacity)) * 1000) / 10
+  );
+  const alertLevel =
+    bookingPct >= 90 ? "critical" : bookingPct >= 75 ? "warning" : "normal";
+  const alertLabel =
+    alertLevel === "critical" ? "HIGH LOAD" : alertLevel === "warning" ? "BUSY" : "NORMAL";
 
   const barColor =
     alertLevel === "critical"
@@ -71,116 +70,80 @@ export default function DashboardPage({
 
   return (
     <div className="space-y-5">
-      {alertLevel === "critical" && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900 shadow-sm">
-          <div className="flex items-center gap-3 font-bold">
-            <CustomIcon name="securityGuard" className="h-7 w-7" />
-            <span>
-              OVER-CAPACITY ALERT ({temple?.name}): {effectiveOccupancy}/{maxCapacity} ({pct}%). Pause outer entry gates immediately.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onQuickDispatchGateAlert({
-                severity: "Critical",
-                location: "Main Entry Gate",
-                currentCount: effectiveOccupancy,
-                threshold: maxCapacity,
-                instruction: "Hold outer queue immediately — temple capacity threshold exceeded."
-              })
-            }
-            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700 shadow-sm transition"
-          >
-            Dispatch Hold Alert
-          </button>
-        </div>
-      )}
-
-      {/* Custom Icon KPI Summary Cards */}
-      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-6">
+      {/* Bookings & Slot Count KPI Summary Cards */}
+      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              Total Entries
+              Total Bookings
+            </span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
+              <CustomIcon name="ticket" className="h-6 w-6" />
+            </div>
+          </div>
+          <div className="mt-2 text-2xl font-bold text-orange-600 tabular-nums">
+            {totalBooked}
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-400">
+            {activeBookedTickets} issued passes
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              Checked-In
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-100 p-1.5">
               <CustomIcon name="entry" className="h-6 w-6" />
             </div>
           </div>
           <div className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
-            {totalEntries}
+            {totalCheckedIn}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-400">Inbound flow</div>
+          <div className="mt-0.5 text-[11px] text-slate-400">
+            {activeTicketsInside} active inside
+          </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              Total Exits
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 p-1.5">
-              <CustomIcon name="exit" className="h-6 w-6" />
-            </div>
-          </div>
-          <div className="mt-2 text-2xl font-bold text-blue-600 tabular-nums">
-            {totalExits}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-400">Outbound flow</div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              Inside Now
-            </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
-              <CustomIcon name="people" className="h-6 w-6" />
-            </div>
-          </div>
-          <div className="mt-2 text-2xl font-bold text-orange-600 tabular-nums">
-            {currentlyInside}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-400">max(0, in - out)</div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              Hall Present
+              Available Slots
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 p-1.5">
               <CustomIcon name="hall" className="h-6 w-6" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-bold text-blue-800 tabular-nums">
-            {livePresent}
+          <div className="mt-2 text-2xl font-bold text-blue-600 tabular-nums">
+            {totalRemaining}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-400">Present cam zones</div>
+          <div className="mt-0.5 text-[11px] text-slate-400">
+            of {totalSlotCapacity || maxCapacity} total capacity
+          </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              Slot Check-Ins
+              Darshan Slots
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
-              <CustomIcon name="ticket" className="h-6 w-6" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 border border-violet-100 p-1.5">
+              <CustomIcon name="people" className="h-6 w-6" />
             </div>
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {totalCheckedIn}
-            <span className="text-sm font-normal text-slate-400">/{totalBooked}</span>
+            {slots.length}
           </div>
           <div className="mt-0.5 text-[11px] text-slate-400">
-            {activeTicketsInside} active • {slots.length} slots
+            Configured time windows
           </div>
         </div>
 
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              Capacity
+              Booking Load
             </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
@@ -197,7 +160,7 @@ export default function DashboardPage({
 
           <div className="mt-2 flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-900 tabular-nums">
-              {effectiveOccupancy}/{maxCapacity} ({pct}%)
+              {totalBooked}/{totalSlotCapacity || maxCapacity} ({bookingPct}%)
             </span>
             <input
               type="number"
@@ -212,35 +175,28 @@ export default function DashboardPage({
           </div>
 
           <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-            <div className={`h-full rounded-full transition-all duration-300 ${barColor}`} style={{ width: `${pct}%` }} />
+            <div className={`h-full rounded-full transition-all duration-300 ${barColor}`} style={{ width: `${bookingPct}%` }} />
           </div>
         </div>
       </section>
 
-      {/* Gate & Location Occupancy Panel */}
+      {/* Slot-Wise Booking Counts */}
       <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-5 py-3.5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 border border-orange-100 p-1.5">
-              <CustomIcon name="hall" className="h-6 w-6" />
+              <CustomIcon name="ticket" className="h-6 w-6" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                Gate &amp; Zone Occupancy — {temple?.name}
+                Darshan Slot Bookings &amp; Counts — {temple?.name}
               </h2>
               <p className="text-xs text-slate-500">
-                Live load compared against per-gate threshold capacities
+                Live slot reservations and check-in counts synced from Cloud Firestore
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onResetCounters}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 transition"
-            >
-              ↺ Reset Counters
-            </button>
             <button
               type="button"
               onClick={onOpenCameraConfig}
@@ -253,60 +209,109 @@ export default function DashboardPage({
         </div>
 
         <div className="p-4">
-          {gateStats.length === 0 ? (
+          {slots.length === 0 ? (
             <p className="text-xs text-slate-500 py-1">
-              No camera postings configured for this temple yet. Click Configure Cameras to assign Entry, Hall, or Exit feeds.
+              No darshan slots configured for this temple yet. Open Slots &amp; Tickets to add time windows.
             </p>
           ) : (
             <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-              {gateStats.map((g) => {
-                const gPct = Math.min(100, g.pct ?? 0);
-                const gColor =
-                  g.alert_level === "critical"
-                    ? "bg-red-600"
-                    : g.alert_level === "warning"
-                    ? "bg-orange-500"
-                    : "bg-blue-600";
+              {slots.map((slot) => {
+                const cap = Math.max(1, Number(slot.capacity || 100));
+                const booked = Number(slot.bookedCount || 0);
+                const checkedIn = Number(slot.checkedInCount || 0);
+                const sPct = Math.min(100, Math.round((booked / cap) * 100));
+                const sColor =
+                  sPct >= 90 ? "bg-red-600" : sPct >= 75 ? "bg-orange-500" : "bg-blue-600";
                 return (
                   <div
-                    key={g.posting}
+                    key={slot.id || slot.label}
                     className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-900 truncate">
-                        {g.posting}
+                        {slot.label}
                       </span>
                       <span className="font-mono text-xs font-bold text-slate-700 tabular-nums">
-                        {g.gate_load}/{g.gate_capacity} ({g.pct}%)
+                        {booked}/{cap} ({sPct}%)
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
-                      <div className={`h-full rounded-full transition-all duration-300 ${gColor}`} style={{ width: `${gPct}%` }} />
+                      <div className={`h-full rounded-full transition-all duration-300 ${sColor}`} style={{ width: `${sPct}%` }} />
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span className="font-mono">
-                        IN {g.entries} • OUT {g.exits} • VIS {g.present}
+                      <span>{slot.timing || "Daily"}</span>
+                      <span className="font-mono font-semibold text-emerald-700">
+                        Checked-In: {checkedIn}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onQuickDispatchGateAlert({
-                            severity: g.alert_level === "critical" ? "Critical" : "Warning",
-                            location: g.posting,
-                            currentCount: g.gate_load,
-                            threshold: g.gate_capacity,
-                            instruction: `Manage crowd density at ${g.posting}`
-                          })
-                        }
-                        className="font-bold text-orange-600 hover:text-orange-700"
-                      >
-                        Dispatch Alert
-                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
+          )}
+        </div>
+      </section>
+
+      {/* Recent Bookings & Issued Passes */}
+      <section className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.03)] overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Recent Bookings &amp; Passes ({tickets.length})
+            </h2>
+            <p className="text-xs text-slate-500">
+              Real-time booking records synced from the mobile app &amp; ticket desk
+            </p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          {tickets.length === 0 ? (
+            <p className="p-5 text-xs text-slate-500">
+              No bookings recorded for this temple yet. Bookings made in the mobile app will appear here automatically.
+            </p>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-2.5">Pass / Ref</th>
+                  <th className="px-4 py-2.5">Pilgrim</th>
+                  <th className="px-4 py-2.5">Slot</th>
+                  <th className="px-4 py-2.5">Devotees</th>
+                  <th className="px-4 py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tickets.slice(0, 8).map((t) => (
+                  <tr key={t.id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-2.5 font-mono font-semibold text-slate-700">
+                      {t.ticketCode || t.id?.slice(0, 8)}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-900 font-medium">
+                      {t.pilgrimName || "Anonymous Pilgrim"}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600">
+                      {t.slotLabel || t.slotTiming || "Standard Darshan"}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-slate-700">
+                      {t.devoteeCount || 1}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          t.status === "Checked-In"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : t.status === "Cancelled"
+                            ? "bg-red-50 text-red-700"
+                            : "bg-blue-50 text-blue-700"
+                        }`}
+                      >
+                        {t.status || "Booked"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
       </section>
