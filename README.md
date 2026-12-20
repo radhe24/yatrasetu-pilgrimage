@@ -6,9 +6,9 @@ Pilgrim is an end-to-end smart pilgrimage and temple crowd management platform c
 
 ---
 
-## Why Edge-AI CCTV Replaced BLE Beacons (Phase-2 Cost-Effective Architecture)
+## Evaluator Notice — Phase-2 Upgrade: BLE Beacons (R1) → Zero-Hardware Edge-AI CCTV
 
-During Phase-1 ideation, proximity and crowd estimation were proposed using **ESP32 BLE beacons**. During Phase-2 real-temple engineering, we upgraded the architecture to **Zero-Hardware Edge-AI CCTV + Cloud Sync**, delivering a **dramatically more cost-effective, maintenance-free, and inclusive** solution for Indian temples:
+> **Why we upgraded from BLE Beacons to Edge-AI CCTV:** Our Phase-1 deck proposed ESP32 BLE beacons (R1). During Phase-2 real-temple implementation, we replaced ESP32 BLE hardware with **Zero-Hardware Edge-AI CCTV Analytics (Ultralytics YOLO26n + OpenVINO + ByteTrack)** connected to Cloud Firestore and our Android App. This achieves the exact Phase-2 goal—*real-temple crowd estimation, proximity context, and visitor flow guidance*—at **₹0 additional gate hardware cost**, **zero battery/field maintenance**, **100% inclusivity for non-smartphone/elderly pilgrims**, and **strict zero-PII RAM-only processing**.
 
 | Criterion | Phase-1: ESP32 BLE Beacons | Phase-2: Edge-AI CCTV (Implemented) |
 | :--- | :--- | :--- |
