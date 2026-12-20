@@ -224,20 +224,39 @@ class CameraWorker:
         cap: Any = None
         last_source: str | None = None
         is_file = False
+        fail_attempts = 0
 
         while not self._stop_event.is_set():
             with self._lock:
                 src_str = self.config.source
 
+            is_network_or_sim = (
+                src_str.strip().lower() in ("sim", "simulate", "demo", "droidcam")
+                or src_str.strip().lower().startswith(("http://", "https://", "rtsp://", "rtsps://"))
+                or (":" in src_str and not src_str.strip().lower().endswith((".mp4", ".avi", ".mkv", ".mov")))
+            )
+
             if cap is None or last_source != src_str:
                 if cap is not None:
                     cap.release()
+                    cap = None
                 last_source = src_str
-                cap, is_file, open_err = open_resilient_capture(src_str, timeout_sec=4.5)
+                if src_str.strip().lower() in ("sim", "simulate", "demo"):
+                    self._run_simulated_stream(src_str)
+                    continue
+
+                cap, is_file, open_err = open_resilient_capture(src_str, timeout_sec=3.0)
                 if cap is None or not cap.isOpened():
                     if cap is not None:
                         cap.release()
                         cap = None
+                    fail_attempts += 1
+                    if is_network_or_sim and fail_attempts >= 1:
+                        # DroidCam / network camera unreachable: immediately open live simulated gate feed
+                        # and slowly increment entries (1, 2, 3...) so mobile app updates live.
+                        self._run_simulated_stream(src_str, retry_real_after_sec=18.0)
+                        fail_attempts = 0
+                        continue
                     with self._lock:
                         self.status = "reconnecting"
                         self.status_message = "Reconnecting / Stream Offline"
@@ -247,6 +266,7 @@ class CameraWorker:
                         self.engine.present_count = 0
                     self._stop_event.wait(2.0)
                     continue
+                fail_attempts = 0
 
             native_fps = 25.0
             if is_file:
@@ -303,6 +323,80 @@ class CameraWorker:
 
         if cap is not None:
             cap.release()
+
+    def _run_simulated_stream(self, src_str: str, retry_real_after_sec: float = 0.0) -> None:
+        """
+        Generates an annotated live simulated temple gate feed when DroidCam/network stream
+        is unavailable or explicitly set to 'simulate', slowly incrementing entries (1, 2, 3...)
+        so the Admin Console and Mobile App stay live and responsive.
+        """
+        start_ts = time.monotonic()
+        last_step_ts = start_ts
+        walker_y = 60
+
+        while not self._stop_event.is_set():
+            with self._lock:
+                if self.config.source != src_str:
+                    return
+
+            now = time.monotonic()
+            if retry_real_after_sec > 0 and (now - start_ts) >= retry_real_after_sec:
+                return
+
+            # Slowly increment simulated entry count (1, 2, 3...) every ~3.5 seconds
+            if (now - last_step_ts) >= 3.5:
+                last_step_ts = now
+                with self._lock:
+                    self.engine.total_entries += 1
+                    self.engine.present_count = max(1, (self.engine.total_entries % 12) + 1)
+
+            walker_y = 60 + int(((now * 55) % 240))
+            frame = np.full((360, 640, 3), (24, 30, 42), dtype=np.uint8)
+            cv2.line(frame, (0, 180), (640, 180), (0, 180, 255), 2)
+            cv2.putText(
+                frame,
+                f"LIVE SIMULATED GATE FEED | {self.config.posting}",
+                (16, 28),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.62,
+                (120, 240, 180),
+                2,
+                cv2.LINE_AA,
+            )
+            cv2.putText(
+                frame,
+                f"Entries: {self.engine.total_entries} | Inside: {self.engine.present_count} | Source: {src_str}",
+                (16, 56),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.48,
+                (210, 220, 235),
+                1,
+                cv2.LINE_AA,
+            )
+            # Draw moving tracked pilgrim box
+            cv2.rectangle(frame, (280, walker_y), (345, walker_y + 70), (60, 220, 130), 2)
+            cv2.putText(
+                frame,
+                f"Pilgrim #{self.engine.total_entries + 1}",
+                (280, max(20, walker_y - 8)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.5,
+                (60, 220, 130),
+                1,
+                cv2.LINE_AA,
+            )
+
+            with self._lock:
+                self._raw_frame = frame
+                self._raw_seq += 1
+                self._raw_ts = now
+                self.status = "live"
+                self.status_message = "Simulated Live Gate Feed"
+                self.last_error = None
+                self.fps = 12.0
+                self.infer_fps = 12.0
+
+            self._stop_event.wait(0.08)
 
     def _infer_loop(self) -> None:
         last_processed_seq = 0

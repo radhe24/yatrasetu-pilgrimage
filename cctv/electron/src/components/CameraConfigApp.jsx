@@ -201,10 +201,23 @@ export default function CameraConfigApp({ initialTempleId, initialTempleName }) 
     setErrorMsg("");
     setStatusMsg("");
     try {
-      const savedId = await saveTempleCamera(temple.templeId, form, editingId);
+      const withTimeout = (promise, ms, label) =>
+        Promise.race([
+          promise,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error(`${label} timed out after ${ms / 1000}s`)), ms)
+          ),
+        ]);
+
+      const savedId = await withTimeout(
+        saveTempleCamera(temple.templeId, form, editingId),
+        8000,
+        "Save camera"
+      );
       setEditingId(savedId);
-      await window.templeAPI?.notifyCamerasUpdated?.(temple.templeId);
-      setStatusMsg(`Saved "${form.name.trim()}" to temples/${temple.templeId}/cameras/${savedId}`);
+      // Notify main window / Python worker without blocking the Save button if stream is connecting
+      Promise.resolve(window.templeAPI?.notifyCamerasUpdated?.(temple.templeId)).catch(() => {});
+      setStatusMsg(`Saved "${form.name.trim()}" — stream starting now.`);
     } catch (err) {
       setErrorMsg(err.message || "Failed to save camera to Firestore.");
     } finally {
