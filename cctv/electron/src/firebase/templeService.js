@@ -97,9 +97,14 @@ async function runWrite(clientFn, adminPath, adminMethod = "POST", adminBody = u
     return callAdminBridge(adminPath, adminMethod, adminBody);
   }
   try {
-    return await clientFn();
+    return await Promise.race([
+      clientFn(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("client-write-timeout")), 4000)
+      ),
+    ]);
   } catch (err) {
-    if (isPermissionError(err)) {
+    if (isPermissionError(err) || err?.message === "client-write-timeout") {
       preferAdminBridge = true;
       return callAdminBridge(adminPath, adminMethod, adminBody);
     }
