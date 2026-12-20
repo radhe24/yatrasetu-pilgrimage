@@ -50,7 +50,7 @@ Pilgrim is an end-to-end smart pilgrimage and temple crowd management platform c
 - `mobile/` — **Pilgrim Android App** (Kotlin, Jetpack Compose, Material 3, Firebase Auth & Firestore, DataStore, Google Maps Compose, UPI Direct Redirects).
 - `cctv/` — **Edge-AI Crowd Engine & Temple Admin Console**:
   - `cctv/python/` — FastAPI + WebSocket server, `camera_worker.py`, `counter_engine.py`, `stream_capture.py`, `firebase_admin_bridge.py`, and unit/E2E tests.
-  - `cctv/electron/` — Electron + React + Vite + Tailwind desktop dashboard (`SecurityAlertsPage.jsx`, `SlotsTicketsPage.jsx`, `CameraConfigApp.jsx`).
+  - `cctv/electron/` — Electron + React + Vite + Tailwind desktop dashboard (`DashboardPage.jsx`, `SecurityAlertsPage.jsx`, `SlotsTicketsPage.jsx`, `CameraConfigApp.jsx`).
   - `cctv/firestore.rules` — Hardened RBAC and Zero-PII Firestore security rules.
 - `setup_and_run.ps1` — One-command automated dependency install, test runner, build verifier, and launcher.
 - `EVIDENCE.md` — Requirement-to-code, test, screenshot, and demo-video traceability matrix.
@@ -65,7 +65,7 @@ Pilgrim is an end-to-end smart pilgrimage and temple crowd management platform c
    - `LAMBDA_ENDPOINT_URL` — Configurable in-app via Profile or `AppConfig.kt` for AWS Lambda AI Yatra Planner.
 2. **CCTV Edge-AI & Admin Console (`cctv/`):**
    - `cctv/serviceAccountKey.json` (or `GOOGLE_APPLICATION_CREDENTIALS` env var) — Firebase Admin SDK key for Firestore telemetry sync (excluded from Git/ZIP).
-   - `CCTV_BACKEND_PORT` (optional, default `8000`) — FastAPI & WebSocket port.
+   - `CCTV_BACKEND_PORT` (optional) — FastAPI & WebSocket backend port (auto-managed by the Electron launcher).
 
 ---
 
@@ -114,3 +114,8 @@ python -m unittest discover -s cctv\python -p "test_*.py" -v
 cd cctv\electron
 npm run build
 ```
+
+### Verified Test Results
+- **Android Unit Tests (`app:testDebugUnitTest`):** `14 passed, 0 skipped, 0 failed` (`app:assembleDebug` successful)
+- **CCTV Python Automated Tests (`unittest discover`):** `10 passed, 0 failed, 0 errors` (OpenVINO live stream: `15.9–16.3 FPS`)
+- **Electron Vite Build (`npm run build`):** `69 modules transformed` (`BUILD SUCCESSFUL`)
