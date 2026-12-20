@@ -69,8 +69,13 @@ export default function CameraCard({
       ? "hall"
       : "cctv";
 
+  const isSimulated =
+    status === "live" && String(status_message || "").toLowerCase().includes("simulated");
+
   const statusBadge =
-    status === "live"
+    isSimulated
+      ? { text: "SIMULATED LIVE", cls: "border-amber-200 bg-amber-50 text-amber-800", dot: "bg-amber-500" }
+      : status === "live"
       ? { text: "LIVE", cls: "border-emerald-200 bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" }
       : status === "reconnecting"
       ? { text: "OFFLINE / RECONNECTING", cls: "border-red-200 bg-red-50 text-red-700", dot: "bg-red-500" }
@@ -99,7 +104,7 @@ export default function CameraCard({
               </span>
             </div>
             <p className="mt-0.5 truncate font-mono text-[11px] text-slate-400" title={config.source}>
-              {config.source} • Gate Cap {config.gate_capacity ?? 50}
+              {isSimulated ? `${status_message} • ` : ""}{config.source} • Gate Cap {config.gate_capacity ?? 50}
             </p>
           </div>
         </div>

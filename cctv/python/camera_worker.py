@@ -93,6 +93,7 @@ class CameraWorker:
         self.infer_fps: float = 0.0
         self.inference_ms: float = 0.0
         self.last_error: str | None = None
+        self._is_simulated: bool = False
         self._model_loaded_name: str | None = None
         self._model: Any = None
         self._model_fixed_imgsz: int | None = None
@@ -290,6 +291,7 @@ class CameraWorker:
                 resized = resize_preserve_aspect(frame)
                 now = time.monotonic()
                 with self._lock:
+                    self._is_simulated = False
                     self._raw_frame = resized
                     self._raw_seq += 1
                     self._raw_ts = now
@@ -334,41 +336,47 @@ class CameraWorker:
         last_step_ts = start_ts
         walker_y = 60
 
+        with self._lock:
+            self._is_simulated = True
+
         while not self._stop_event.is_set():
             with self._lock:
                 if self.config.source != src_str:
+                    self._is_simulated = False
                     return
 
             now = time.monotonic()
             if retry_real_after_sec > 0 and (now - start_ts) >= retry_real_after_sec:
+                with self._lock:
+                    self._is_simulated = False
                 return
 
-            # Slowly increment simulated entry count (1, 2, 3...) every ~3.5 seconds
-            if (now - last_step_ts) >= 3.5:
+            # Slowly increment simulated entry count (1, 2, 3...) every ~3.0 seconds
+            if (now - last_step_ts) >= 3.0:
                 last_step_ts = now
                 with self._lock:
-                    self.engine.total_entries += 1
-                    self.engine.present_count = max(1, (self.engine.total_entries % 12) + 1)
+                    self.engine.entries += 1
+                    self.engine.present_count = max(1, (self.engine.entries % 12) + 1)
 
             walker_y = 60 + int(((now * 55) % 240))
             frame = np.full((360, 640, 3), (24, 30, 42), dtype=np.uint8)
             cv2.line(frame, (0, 180), (640, 180), (0, 180, 255), 2)
             cv2.putText(
                 frame,
-                f"LIVE SIMULATED GATE FEED | {self.config.posting}",
+                f"SIMULATED GATE FEED (PHONE OFFLINE) | {self.config.posting}",
                 (16, 28),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.62,
-                (120, 240, 180),
+                0.55,
+                (100, 220, 255),
                 2,
                 cv2.LINE_AA,
             )
             cv2.putText(
                 frame,
-                f"Entries: {self.engine.total_entries} | Inside: {self.engine.present_count} | Source: {src_str}",
+                f"Entries: {self.engine.entries} | Inside: {self.engine.present_count} | Configured: {src_str}",
                 (16, 56),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.48,
+                0.45,
                 (210, 220, 235),
                 1,
                 cv2.LINE_AA,
@@ -377,7 +385,7 @@ class CameraWorker:
             cv2.rectangle(frame, (280, walker_y), (345, walker_y + 70), (60, 220, 130), 2)
             cv2.putText(
                 frame,
-                f"Pilgrim #{self.engine.total_entries + 1}",
+                f"Sim Pilgrim #{self.engine.entries + 1}",
                 (280, max(20, walker_y - 8)),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.5,
@@ -390,13 +398,19 @@ class CameraWorker:
                 self._raw_frame = frame
                 self._raw_seq += 1
                 self._raw_ts = now
+                self._latest_annotations = []
+                self._infer_seq += 1
+                self._last_infer_ts = now
                 self.status = "live"
-                self.status_message = "Simulated Live Gate Feed"
+                self.status_message = "Simulated Live Gate Feed (DroidCam unreachable)"
                 self.last_error = None
                 self.fps = 12.0
                 self.infer_fps = 12.0
 
             self._stop_event.wait(0.08)
+
+        with self._lock:
+            self._is_simulated = False
 
     def _infer_loop(self) -> None:
         last_processed_seq = 0
@@ -414,6 +428,11 @@ class CameraWorker:
                 duty = self.config.duty
                 status = self.status
                 threads = self.cpu_threads_per_worker
+                is_sim = self._is_simulated
+
+            if is_sim:
+                self._stop_event.wait(0.15)
+                continue
 
             if status == "live" and raw_ts > 0 and (time.monotonic() - raw_ts) > 5.5:
                 with self._lock:
